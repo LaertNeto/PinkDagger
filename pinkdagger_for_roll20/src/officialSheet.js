@@ -328,6 +328,47 @@ function getOfficialEquipmentHTML(data) {
         <div class="dh-of-gold" id="dh-of-gold">${getOfficialGoldInnerHTML(gold)}</div>
         ${getOfficialBarTitleHTML('Inventário', data.hasInventory ? '' : '<button class="dh-add-btn" id="dh-add-inv" title="Criar Campo de Inventário no Roll20">+</button>')}
         <textarea class="dh-inventory-textarea dh-of-inventory" id="dh-inv-text" ${data.hasInventory ? '' : 'disabled'} placeholder="${data.hasInventory ? 'Digite os itens do inventário aqui...' : 'Clique no botão + acima para criar o campo de inventário primeiro.'}">${escapeHtml(data.inventoryText)}</textarea>
+        ${getOfficialBarTitleHTML('Itens', '<button class="dh-add-btn" id="dh-add-item" title="Adicionar Item">+</button>')}
+        <div class="dh-of-cards dh-of-items" id="dh-items-container">
+            ${(data.itemItems || []).length ? data.itemItems.map(getOfficialItemCardHTML).join('') : '<div class="dh-of-empty">Nenhum item cadastrado.</div>'}
+        </div>
+    `;
+}
+
+// Faixa "Em Mãos" no topo de Efeitos e Características: os itens marcados com ⭐, cada um num
+// chip com miniatura, nome e quantidade. Passar o mouse mostra a carta; clicar rola o item.
+function getOfficialInHandHTML(itemItems = []) {
+    const inHand = itemItems.filter(item => item.inHand);
+    if (inHand.length === 0) return '';
+    const chips = inHand.map(item => `
+        <div class="dh-of-inhand-chip" data-card-fullname="${escapeHtml(item.rawName)}">
+            <span class="dh-of-inhand-thumb"${item.image ? ` style="--dh-card-image: url('${escapeHtml(item.image)}')"` : ''}></span>
+            <span class="dh-of-inhand-name">${escapeHtml(item.name)}</span>
+            ${getItemQuantityHTML(item)}
+        </div>
+    `).join('');
+    return `
+        <div class="dh-of-inhand">
+            ${getOfficialBarTitleHTML('Em Mãos')}
+            <div class="dh-of-inhand-list" id="dh-inhand-container">${chips}</div>
+        </div>
+    `;
+}
+
+// Item no estilo das outras cartas da Oficial: a imagem vira o fundo, atrás do nome
+function getOfficialItemCardHTML(item) {
+    const desc = formatCardText(item.desc);
+    return `
+        <div class="dh-heritage-card dh-of-card${getOfficialCardImageAttrs(item.image)}" data-card-fullname="${escapeHtml(item.rawName)}" title="Usar ${escapeHtml(item.name)}">
+            <div class="dh-of-card-head">
+                <span class="dh-of-card-title">${escapeHtml(item.name)}</span>
+                <span class="dh-of-card-tag">Item</span>
+                <button type="button" class="dh-item-star${item.inHand ? ' dh-item-star--on' : ''}" data-card-fullname="${escapeHtml(item.rawName)}" title="${item.inHand ? 'Tirar de Em Mãos' : 'Mostrar em Efeitos e Características (Em Mãos)'}">${item.inHand ? '★' : '☆'}</button>
+                <button class="dh-card-edit-btn dh-item-edit-btn" data-card-fullname="${escapeHtml(item.rawName)}" title="Editar Item">✏️</button>
+            </div>
+            ${desc || !item.image ? `<div class="dh-of-card-body"><div class="dh-heritage-effect">${desc || 'Sem descrição.'}</div></div>` : ''}
+            <div class="dh-of-card-foot">${getItemQuantityHTML(item)}</div>
+        </div>
     `;
 }
 
@@ -429,6 +470,7 @@ function buildOfficialSheetHTML(data) {
 
     const hasFeatures = data.classItems.length > 0 || data.heritageItems.length > 0;
     const featuresHTML = `
+        ${getOfficialInHandHTML(data.itemItems)}
         <div class="dh-of-features">
             <div class="dh-of-features-col">
                 ${getOfficialBarTitleHTML('Cartas de Domínio', `

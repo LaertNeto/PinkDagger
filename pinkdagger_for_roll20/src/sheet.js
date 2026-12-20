@@ -299,9 +299,69 @@ function applySimpleCardView(doc, root, containerSelectors) {
     });
 }
 
+// Itens, nos cards (#dh-items-container) e na faixa Em Mãos da Oficial (#dh-inhand-container):
+// clicar usa (rola) a macro no chat, −/+ muda a quantidade, ⭐ marca/desmarca Em Mãos e ✏️ abre o editor
+function setupItemCards(doc, root, itemItems) {
+    const onClick = (e) => {
+        const qtyBtn = e.target.closest('[data-qty-step]');
+        if (qtyBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            const rawName = qtyBtn.closest('.dh-item-qty').getAttribute('data-card-fullname');
+            const newValue = updateItemQuantityInRoll20(doc, rawName, parseInt(qtyBtn.getAttribute('data-qty-step'), 10));
+            // O mesmo item pode aparecer no Equipamento e em Em Mãos: atualiza os dois
+            if (newValue !== null) {
+                root.querySelectorAll('.dh-item-qty').forEach(qtyElem => {
+                    if (qtyElem.getAttribute('data-card-fullname') === rawName) qtyElem.querySelector('.dh-item-qty-val').textContent = newValue;
+                });
+            }
+            return;
+        }
+        if (e.target.closest('.dh-item-qty')) return;
+
+        const starBtn = e.target.closest('.dh-item-star');
+        if (starBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (toggleItemInHandInRoll20(doc, starBtn.getAttribute('data-card-fullname')) !== null) {
+                setTimeout(() => populateDaggerheartData(doc), 150);
+            }
+            return;
+        }
+
+        const editBtn = e.target.closest('.dh-item-edit-btn');
+        if (editBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            openEditItemModalForMacro(doc, editBtn.getAttribute('data-card-fullname'));
+            return;
+        }
+        const card = e.target.closest('[data-card-fullname]');
+        if (card) triggerRollForAbilityName(doc, card.getAttribute('data-card-fullname'));
+    };
+
+    root.querySelector('#dh-items-container')?.addEventListener('click', onClick);
+
+    const inHandContainer = root.querySelector('#dh-inhand-container');
+    if (inHandContainer) {
+        inHandContainer.addEventListener('click', onClick);
+        // Passar o mouse num chip mostra a carta inteira do item (sem os botões)
+        attachCardTooltip(doc, inHandContainer, '.dh-of-inhand-chip', (chip) => {
+            const item = itemItems.find(i => i.rawName === chip.getAttribute('data-card-fullname'));
+            if (!item) return '';
+            const wrapper = doc.createElement('div');
+            wrapper.className = 'dh-of dh-of-inhand-tooltip';
+            wrapper.innerHTML = getOfficialItemCardHTML(item);
+            wrapper.querySelectorAll('.dh-card-edit-btn, .dh-card-counter-btn, .dh-item-star').forEach(btn => btn.remove());
+            return wrapper.outerHTML;
+        });
+    }
+}
+
 // −/+ dos contadores das cartas: muda o valor na hora e salva na macro do Roll20
 function setupCardCounters(doc, root) {
-    root.querySelectorAll('.dh-card-counter-btn').forEach(btn => {
+    // A quantidade dos itens usa o mesmo visual, mas tem o próprio clique (no #dh-items-container)
+    root.querySelectorAll('.dh-card-counter:not(.dh-item-qty) .dh-card-counter-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation(); // o clique no card rola a macro
@@ -1108,6 +1168,7 @@ function populateDaggerheartData(doc) {
     const classItems = [];
     const weaponItems = [];
     const domainItems = [];
+    const itemItems = [];
     let generalAbilitiesHTML = '<div class="dh-section-title"><span>Outros Macros</span></div><ul class="dh-abilities-list" id="dh-other-macros-container">';
     let validAbilitiesCount = 0;
     
@@ -1323,6 +1384,10 @@ function populateDaggerheartData(doc) {
                 `;
             } else if (lowerName.startsWith('vau_')) {
                 // Cartas na reserva só aparecem no modal da Reserva
+            } else if (lowerName.startsWith(ITEM_PREFIX)) {
+                const macroTextarea = abil.querySelector('textarea, input[name*="action"]');
+                const item = parseItemCardMacro(macroTextarea ? macroTextarea.value : '', rawName);
+                itemItems.push({ rawName, abilIdx, ...item });
             } else if (lowerName.startsWith('txt_')) {
                 const field = abil.querySelector('textarea, input[name*="action"]');
                 textMacros.push({ rawName, title: rawName.substring(4).trim(), text: field ? field.value : '', field });
@@ -1453,6 +1518,17 @@ function populateDaggerheartData(doc) {
         </div>
     `;
 
+    // Itens (item_): cards com nome, imagem e descrição, logo embaixo do Inventário
+    const itemsHTML = `
+        <div class="dh-section-title">
+            <span>Itens</span>
+            <button class="dh-add-btn" id="dh-add-item" title="Adicionar Item">+</button>
+        </div>
+        <div class="dh-heritage-grid dh-items-grid" id="dh-items-container">
+            ${itemItems.length > 0 ? itemItems.map(getItemCardHTML).join('') : '<span style="color: #718096; font-size: 0.8em; grid-column: 1/-1;">Nenhum item cadastrado.</span>'}
+        </div>
+    `;
+
     let finalLevelHTML = '';
     if (levelCount > 0) {
         finalLevelHTML = `<div class="dh-section-title"><span>Passando de Nível</span></div><div class="dh-level-grid" id="dh-level-container">${levelCardsHTML}</div>`;
@@ -1489,7 +1565,7 @@ function populateDaggerheartData(doc) {
             charName: getSheetCharacterName(doc),
             nivelVal, profVal, traitsMap, spellcastTrait, trackersMap, defenses,
             expCardsHTML, expCount,
-            heritageItems, classItems, weaponItems, domainItems,
+            heritageItems, classItems, weaponItems, domainItems, itemItems,
             customStatsHTML, generalAbilitiesHTML, finalLevelHTML, textsHTML,
             moneyMap, inventoryText, hasInventory: !!inventoryTextareaElem,
             domains: domainSlots,
@@ -1503,10 +1579,10 @@ function populateDaggerheartData(doc) {
         const getPanelHTML = (tab, content) => `<div class="dh-sheet-panel${activeTab === tab ? ' dh-sheet-panel--active' : ''}" data-sheet-panel="${tab}">${content}</div>`;
 
         root.innerHTML = `<div class="dh-sheet-tabs">${getTabHTML('ficha', 'Ficha')}${getTabHTML('textos', 'Textos')}</div>`
-            + getPanelHTML('ficha', traitsHTML + statsHTML + defensesHTML + customStatsHTML + finalHeritageHTML + finalClassHTML + finalWeaponsHTML + finalDomainsHTML + inventoryHTML + generalAbilitiesHTML + finalLevelHTML)
+            + getPanelHTML('ficha', traitsHTML + statsHTML + defensesHTML + customStatsHTML + finalHeritageHTML + finalClassHTML + finalWeaponsHTML + finalDomainsHTML + inventoryHTML + itemsHTML + generalAbilitiesHTML + finalLevelHTML)
             + getPanelHTML('textos', textsHTML);
 
-        applySimpleCardView(doc, root, ['#dh-heritage-container', '#dh-class-container', '#dh-weapons-container', '#dh-domains-container']);
+        applySimpleCardView(doc, root, ['#dh-heritage-container', '#dh-class-container', '#dh-weapons-container', '#dh-domains-container', '#dh-items-container']);
     }
 
     const invTextarea = root.querySelector('#dh-inv-text');
@@ -1758,6 +1834,9 @@ function populateDaggerheartData(doc) {
             });
         });
     }
+
+    setupItemCards(doc, root, itemItems);
+    root.querySelector('#dh-add-item')?.addEventListener('click', () => addNewMacroToRoll20(doc, 'item', 'Nome do novo Item:'));
 
     setupCardCounters(doc, root);
 

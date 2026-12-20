@@ -331,6 +331,102 @@ function getDomainBookEffectsHTML(effects) {
         </div>`).join('')}</div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Itens (macros item_): nome, descrição e imagem/GIF, ex.:
+//   &{template:default} {{name=Corda Élfica}} {{Descrição=15 metros... [x](gif)}}
+// ---------------------------------------------------------------------------
+const ITEM_PREFIX = 'item_';
+
+// Quantidade do item: campo {{Quantidade=3}} (ou {{Qtd=3}}). Sem o campo, conta como 1.
+const ITEM_QUANTITY_FIELD_REGEX = /\{\{\s*(?:quantidade|qtd)\s*=\s*(\d+)\s*\}\}/i;
+
+function getItemQuantity(macroText) {
+    const match = String(macroText || '').match(ITEM_QUANTITY_FIELD_REGEX);
+    return match ? parseInt(match[1], 10) : 1;
+}
+
+// Troca (ou cria, logo depois do nome) o campo Quantidade da macro
+function setItemQuantityField(macroText, quantity) {
+    const macro = macroText || '';
+    const field = `{{Quantidade=${Math.max(0, quantity)}\n}}`;
+    if (ITEM_QUANTITY_FIELD_REGEX.test(macro)) return macro.replace(ITEM_QUANTITY_FIELD_REGEX, () => field);
+    const nameRegex = /\{\{\s*name\s*=[\s\S]*?\}\}/i;
+    return nameRegex.test(macro) ? macro.replace(nameRegex, (nameField) => `${nameField} ${field}`) : `${macro} ${field}`;
+}
+
+// Item "Em mãos": campo {{Em mãos=Sim}}. Os marcados aparecem na faixa Em Mãos da aba
+// Efeitos e Características (visualização Oficial). Tirar a marca remove o campo.
+const ITEM_IN_HAND_FIELD_REGEX = /\s*\{\{\s*em\s+m[ãa]os\s*=[^}]*\}\}/i;
+
+function isItemInHand(macroText) {
+    const match = String(macroText || '').match(/\{\{\s*em\s+m[ãa]os\s*=([^}]*)\}\}/i);
+    return !!match && /^\s*(sim|s|yes|1|x|true)\s*$/i.test(match[1]);
+}
+
+function setItemInHandField(macroText, inHand) {
+    const macro = (macroText || '').replace(ITEM_IN_HAND_FIELD_REGEX, '');
+    return inHand ? `${macro} {{Em mãos=Sim\n}}` : macro;
+}
+
+function parseItemCardMacro(macroText, rawName = '') {
+    const fields = extractMacroFields(macroText || '');
+    const rawDesc = fields['descrição'] || fields['descricao'] || fields['desc'] || fields['__raw_desc__'] || '';
+    return {
+        name: fields['name'] ? formatTextWithNewlines(fields['name']) : String(rawName).substring(ITEM_PREFIX.length).trim(),
+        desc: formatTextWithNewlines(stripCardImageLinks(rawDesc)),
+        image: getCardImageUrl(macroText),
+        quantity: getItemQuantity(macroText),
+        inHand: isItemInHand(macroText)
+    };
+}
+
+// Caixinha "− 3 QTD +" do item (mesmo visual dos contadores das cartas, sem máximo)
+function getItemQuantityHTML(item) {
+    return `
+        <div class="dh-card-counters">
+            <div class="dh-card-counter dh-item-qty" data-card-fullname="${escapeHtml(item.rawName)}">
+                <button type="button" class="dh-card-counter-btn" data-qty-step="-1" title="Tirar 1">−</button>
+                <span class="dh-card-counter-val"><strong class="dh-item-qty-val">${item.quantity}</strong><small>Qtd</small></span>
+                <button type="button" class="dh-card-counter-btn" data-qty-step="1" title="Somar 1">+</button>
+            </div>
+        </div>
+    `;
+}
+
+// Card do item nas visualizações Clássica e Simplificada (mesmo visual das cartas de Herança)
+function getItemCardHTML(item) {
+    const desc = formatCardText(item.desc);
+    return `
+        <div class="dh-heritage-card dh-item-card" data-card-fullname="${escapeHtml(item.rawName)}" title="Usar ${escapeHtml(item.name)}">
+            <div class="dh-card-header">
+                <div class="dh-heritage-tag">ITEM</div>
+                <button class="dh-card-edit-btn dh-item-edit-btn" data-card-fullname="${escapeHtml(item.rawName)}" title="Editar Item">✏️</button>
+            </div>
+            <div class="dh-heritage-title">${escapeHtml(item.name)}</div>
+            ${getCardImageHTML(item.image)}
+            ${desc ? `<div class="dh-heritage-effect">${desc}</div>` : (item.image ? '' : '<div class="dh-heritage-effect">Sem descrição.</div>')}
+            ${getItemQuantityHTML(item)}
+        </div>
+    `;
+}
+
+// Troca nome, quantidade e descrição na macro atual (o resto da macro fica como estava)
+function buildItemMacro(currentMacro, name, desc, quantity) {
+    let macro = currentMacro || '';
+    if (!macro.includes('&{template:')) return `&{template:default} {{name=${name}\n}} {{Quantidade=${quantity}\n}} {{Descrição=${desc}\n}}`;
+
+    const nameRegex = /\{\{\s*name\s*=[\s\S]*?\}\}/i;
+    macro = nameRegex.test(macro)
+        ? macro.replace(nameRegex, () => `{{name=${name}\n}}`)
+        : macro.replace(/&\{template:[^}]*\}/, (tpl) => `${tpl} {{name=${name}\n}}`);
+
+    const descRegex = /\{\{\s*(?:descrição|descricao|desc)\s*=[\s\S]*?\}\}/i;
+    macro = descRegex.test(macro)
+        ? macro.replace(descRegex, () => `{{Descrição=${desc}\n}}`)
+        : `${macro} {{Descrição=${desc}\n}}`;
+    return setItemQuantityField(macro, quantity);
+}
+
 // Alcance da arma: campo {{alcance=...}} da macro (ou {{range=...}})
 function getWeaponRange(fields) {
     return formatTextWithNewlines(fields['alcance'] || fields['range'] || '');

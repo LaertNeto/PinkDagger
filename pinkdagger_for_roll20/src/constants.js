@@ -9,6 +9,7 @@ const MACRO_TEMPLATES = {
     dom: `&{template:default} {{name=Nome da Carta\n}} {{Nível=1\n}} {{Custo=0\n}} {{Descrição=O que a carta de domínio faz.\n}}`,
     exp: `&{template:default} {{name=Nome da Experiência\n}} {{Modificador=+2\n}}`,
     inv: `Itens:`,
+    item: `&{template:default} {{name=Nome do Item\n}} {{Quantidade=1\n}} {{Descrição=O que o item faz.\n}}`,
     txt: ``,
     ataque: `&{template:default} {{name=Ataque\n}} {{Ataque=[[d20+@{atq}]]\n}} {{Dano=[[@{dano}]] @{tipo_dano}\n}}`,
     hab: `&{template:default} {{name=Nome da Habilidade\n}} {{Efeito=O que a habilidade faz.\n}}`,

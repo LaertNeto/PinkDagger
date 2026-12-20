@@ -670,6 +670,71 @@ function readBookEffectsEditor(modalOverlay, validate) {
     return effects;
 }
 
+// Editor do Item (item_): só nome, descrição e imagem/GIF
+function openEditItemModalForMacro(doc, rawName) {
+    const abil = findAbilityElementByName(doc, rawName);
+    const field = abil?.querySelector('textarea, input[name*="action"]');
+    if (!field) {
+        console.error(`Macro do item "${rawName}" não encontrada.`);
+        return;
+    }
+    const item = parseItemCardMacro(field.value, rawName);
+
+    doc.getElementById('dh-item-edit-modal')?.remove();
+    const modalOverlay = doc.createElement('div');
+    modalOverlay.id = 'dh-item-edit-modal';
+    modalOverlay.className = 'dh-modal-overlay';
+    modalOverlay.innerHTML = `
+        <div class="dh-modal-box">
+            <h3 class="dh-modal-title">Editar Item: ${escapeHtml(item.name)}</h3>
+            <div style="display: grid; grid-template-columns: 1fr 110px; gap: 10px;">
+                <div class="dh-modal-field">
+                    <label>Nome do Item:</label>
+                    <input type="text" class="dh-modal-input" id="dh-edit-item-name" value="${escapeHtml(item.name)}" placeholder="Ex.: Corda Élfica">
+                </div>
+                <div class="dh-modal-field">
+                    <label>Quantidade:</label>
+                    <input type="number" min="0" class="dh-modal-input" id="dh-edit-item-qty" value="${item.quantity}">
+                </div>
+            </div>
+            <div class="dh-modal-field">
+                <label>Descrição:</label>
+                <textarea class="dh-modal-textarea" id="dh-edit-item-desc" placeholder="O que o item faz...">${item.desc}</textarea>
+            </div>
+            ${getCardImageFieldHTML(item.image)}
+            <div class="dh-modal-actions">
+                <button type="button" class="dh-modal-btn dh-modal-btn-cancel" id="dh-edit-item-cancel">Cancelar</button>
+                <button type="button" class="dh-modal-btn dh-modal-btn-save" id="dh-edit-item-save">Salvar</button>
+            </div>
+        </div>
+    `;
+    doc.body.appendChild(modalOverlay);
+    setupCardImageField(modalOverlay);
+
+    const closeModal = () => modalOverlay.remove();
+    modalOverlay.querySelector('#dh-edit-item-cancel').addEventListener('click', closeModal);
+    modalOverlay.querySelector('#dh-edit-item-save').addEventListener('click', () => {
+        const newName = modalOverlay.querySelector('#dh-edit-item-name').value.trim() || item.name;
+        const newImage = readCardImageField(modalOverlay);
+        if (newImage === null) return;
+        const newDesc = withCardImageLink(modalOverlay.querySelector('#dh-edit-item-desc').value, newImage);
+        const newQty = Math.max(parseInt(modalOverlay.querySelector('#dh-edit-item-qty').value, 10) || 0, 0);
+        closeModal();
+
+        // Busca a macro de novo: o Roll20 pode ter recriado a linha enquanto o modal estava aberto
+        const targetAbil = findAbilityElementByName(doc, rawName);
+        const targetField = targetAbil?.querySelector('textarea, input[name*="action"]');
+        if (!targetField) return;
+        updateOriginalInput(targetField, buildItemMacro(targetField.value, newName, newDesc, newQty));
+        targetAbil.querySelector('.saveabil')?.click();
+
+        // O nome da macro acompanha o nome novo do item (item_Nome)
+        setTimeout(async () => {
+            if (!(await syncCardMacroName(doc, rawName, newName, 'A edição do item'))) populateDaggerheartData(doc);
+        }, 150);
+    });
+}
+
 // buildMacro(macroAtual) devolve a macro nova da carta
 function saveDomainChanges(doc, abilIdx, rawName, newName, buildMacro) {
     const abilityElements = doc.querySelectorAll('.attributesabilities .abilities .abil');

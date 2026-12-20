@@ -3851,6 +3851,132 @@ body.dh-docked .dh-container {
     color: #000;
 }
 
+/* Itens (item_) no Equipamento da visualização Oficial, embaixo do Inventário */
+.dh-of-inventory + .dh-of-bar-title {
+    margin-top: 14px;
+}
+
+.dh-of-items {
+    margin-top: 8px;
+}
+
+/* ⭐ do item no Equipamento (Oficial): marca o item como Em Mãos */
+.dh-item-star {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(243, 194, 103, 0.5);
+    border-radius: 4px;
+    color: var(--of-gold);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.dh-item-star:hover {
+    border-color: var(--of-gold);
+}
+
+.dh-item-star--on {
+    background: var(--of-gold);
+    border-color: var(--of-gold);
+    color: #000;
+}
+
+/* Faixa Em Mãos no topo de Efeitos e Características (Oficial) */
+.dh-of-inhand {
+    margin-bottom: 16px;
+}
+
+.dh-of-inhand-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.dh-of-inhand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 4px 4px;
+    background: var(--of-navy);
+    color: #fff;
+    border: 1px solid #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dh-of-inhand-chip:hover {
+    border-color: var(--of-orange);
+    box-shadow: 0 0 0 2px rgba(227, 140, 62, 0.45);
+}
+
+.dh-of-inhand-thumb {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    background: var(--dh-card-image, none) center / cover no-repeat, var(--of-purple-deep);
+    border: 1px solid var(--of-gold);
+    border-radius: 4px;
+}
+
+.dh-of-inhand-name {
+    max-width: 130px;
+    font-family: var(--of-heading);
+    font-size: 0.74em;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.dh-of .dh-of-inhand-chip .dh-card-counters {
+    display: flex;
+    margin: 0;
+}
+
+.dh-of .dh-of-inhand-chip .dh-card-counter {
+    padding: 2px 3px;
+}
+
+.dh-of-inhand-chip .dh-card-counter-val {
+    min-width: 22px;
+}
+
+/* Carta do item que aparece ao passar o mouse num chip */
+.dh-card-tooltip > .dh-of-inhand-tooltip {
+    box-shadow: none;
+}
+
+.dh-of-inhand-tooltip .dh-of-card {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7);
+}
+
+/* Quantidade do item: no Simplificado continua visível na linha, antes do ✏️ */
+.dh-cards-simple .dh-item-card .dh-card-counters {
+    display: flex;
+    order: 2;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.dh-cards-simple .dh-item-card .dh-card-counter-val {
+    min-width: 28px;
+}
+
+.dh-cards-simple .dh-item-card .dh-card-edit-btn {
+    order: 3;
+}
+
 /* Regras em negrito no texto das cartas (gastar Esperança, marcar Fadiga, testes, dados...) */
 .dh-rule-highlight {
     color: #fff;

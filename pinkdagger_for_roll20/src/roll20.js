@@ -547,9 +547,35 @@ function updateCardCounterInRoll20(doc, rawName, counterName, delta) {
     return newValue;
 }
 
+// Soma delta na quantidade do item (nunca abaixo de 0) e salva na macro. Devolve o valor novo ou null.
+function updateItemQuantityInRoll20(doc, rawName, delta) {
+    // Busca a macro novamente: o Roll20 recria a linha ao salvar e a referência antiga fica solta
+    const abil = findAbilityElementByName(doc, rawName);
+    const field = abil?.querySelector('textarea, input[name*="action"]');
+    if (!field) return null;
+
+    const newValue = Math.max(getItemQuantity(field.value) + delta, 0);
+    updateOriginalInput(field, setItemQuantityField(field.value, newValue));
+    abil.querySelector('.saveabil')?.click();
+    return newValue;
+}
+
+// Liga/desliga o "Em mãos" do item e salva na macro. Devolve o estado novo ou null.
+function toggleItemInHandInRoll20(doc, rawName) {
+    const abil = findAbilityElementByName(doc, rawName);
+    const field = abil?.querySelector('textarea, input[name*="action"]');
+    if (!field) return null;
+
+    const inHand = !isItemInHand(field.value);
+    updateOriginalInput(field, setItemInHandField(field.value, inHand));
+    abil.querySelector('.saveabil')?.click();
+    return inHand;
+}
+
 // itemLabel entra no aviso de nome repetido (ex.: "A carta", "A arma")
 async function syncCardMacroName(doc, rawName, newCardName, itemLabel = 'A carta') {
-    const prefixMatch = rawName.match(/^[a-z]{3}_/i);
+    // Prefixos de 3 letras (dom_, wea_...) e o item_
+    const prefixMatch = rawName.match(/^(?:item|[a-z]{3})_/i);
     const cardName = String(newCardName || '').replace(/\s+/g, ' ').trim();
     if (!prefixMatch || !cardName || cardName.toLowerCase() === rawName.toLowerCase()) return false;
 
