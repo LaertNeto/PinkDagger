@@ -108,6 +108,32 @@ function extractMacroFields(macroText) {
     return fields;
 }
 
+// Atributo de conjuração do personagem: o campo {{Conjuração=Instinto}} da macro da subclasse (sub_).
+// Devolve a chave do atributo em FIXED_TRAITS (ex.: 'instinto') ou null.
+function getSpellcastTraitKey(doc) {
+    for (const abil of doc.querySelectorAll('.attributesabilities .abilities .abil')) {
+        const name = abil.querySelector('.abilname')?.innerText?.trim() || abil.querySelector('input.abilname')?.value?.trim() || '';
+        if (!name.toLowerCase().startsWith('sub_')) continue;
+        const key = getMacroSpellcastTraitKey(abil.querySelector('textarea, input[name*="action"]')?.value || '');
+        if (key) return key;
+    }
+    return null;
+}
+
+// O atributo do campo Conjuração de uma macro de subclasse (ex.: 'presença'), ou null
+function getMacroSpellcastTraitKey(macroText) {
+    const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const traitsByName = Object.fromEntries(FIXED_TRAITS.map(trait => [normalize(trait), trait]));
+    const englishTraits = { agility: 'agilidade', strength: 'força', finesse: 'acuidade', instinct: 'instinto', presence: 'presença', knowledge: 'conhecimento' };
+    const fields = extractMacroFields(macroText || '');
+    const value = normalize(formatTextWithNewlines(fields['conjuração'] || fields['conjuracao'] || fields['spellcast'] || '').split(/[\s,.;]+/)[0]);
+    return traitsByName[value] || englishTraits[value] || null;
+}
+
+function getSpellcastBadgeHTML() {
+    return '<div class="dh-spellcast-badge" title="Atributo de conjuração da subclasse: é o atributo dos testes de conjuração">✦ Conjuração</div>';
+}
+
 function extractMacroFieldsList(macroText) {
     const fieldsList = [];
     let index = 0;

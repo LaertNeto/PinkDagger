@@ -1,4 +1,5 @@
-function openEditWeaponModal(doc, abilIdx, rawName, weaponData) {
+// onSave (opcional): recebe a macro nova em vez de gravar no Roll20 (usado pelo Criar Personagem)
+function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null) {
     const existingModal = doc.getElementById('dh-weapon-edit-modal');
     if (existingModal) existingModal.remove();
 
@@ -70,7 +71,8 @@ function openEditWeaponModal(doc, abilIdx, rawName, weaponData) {
         const newDamage = modalOverlay.querySelector('#dh-edit-weapon-damage').value.trim();
         const newDesc = modalOverlay.querySelector('#dh-edit-weapon-desc').value.trim();
 
-        saveWeaponChanges(doc, abilIdx, rawName, newTrait, newDamage, newDesc, newRange, newName);
+        if (onSave) onSave(buildWeaponMacro(weaponData.macro || '', rawName, newTrait, newDamage, newDesc, newRange, newName));
+        else saveWeaponChanges(doc, abilIdx, rawName, newTrait, newDamage, newDesc, newRange, newName);
         closeModal();
     });
 }
@@ -100,65 +102,8 @@ function saveWeaponChanges(doc, abilIdx, rawName, newTrait, newDamage, newDesc, 
         return;
     }
 
-    let updatedMacro = macroTextarea.value || '';
-
-    // 1. Atualiza Atributo: #Atributo-Nome
-    if (newTrait) {
-        if (/#Atributo-[^\s{]+/i.test(updatedMacro)) {
-            updatedMacro = updatedMacro.replace(/#Atributo-[^\s{]+/i, `#Atributo-${newTrait}`);
-        } else {
-            updatedMacro = `#Atributo-${newTrait} ` + updatedMacro.trim();
-        }
-    }
-
-    // Nome: {{name=...}}, que é o título da rolagem no chat e do card
-    const fallbackTitle = rawName.startsWith('wea_') ? rawName.substring(4).trim() : rawName;
-    const weaponName = newName || fallbackTitle;
-    const nameRegex = /\{\{\s*name\s*=[\s\S]*?\}\}/i;
-    if (newName) {
-        const nameField = `{{name=${newName}\n}}`;
-        if (nameRegex.test(updatedMacro)) {
-            updatedMacro = updatedMacro.replace(nameRegex, () => nameField);
-        } else if (updatedMacro.includes('&{template:default}')) {
-            updatedMacro = updatedMacro.replace('&{template:default}', () => `&{template:default} ${nameField}`);
-        }
-    }
-
-    // Alcance: {{alcance=...}} logo depois do nome; vazio tira o campo da macro
-    const rangeField = `{{alcance=${newRange}\n}}`;
-    const rangeRegex = /\s*\{\{\s*(?:alcance|range)\s*=[\s\S]*?\}\}/i;
-    if (rangeRegex.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(rangeRegex, () => (newRange ? ` ${rangeField}` : ''));
-    } else if (newRange) {
-        updatedMacro = nameRegex.test(updatedMacro)
-            ? updatedMacro.replace(nameRegex, (nameField) => `${nameField} ${rangeField}`)
-            : `${updatedMacro} ${rangeField}`;
-    }
-
-    // 2. Atualiza Dano: {{dano=...}} ou {{damage=...}}
-    if (/\{\{\s*(?:dano|damage)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(/\{\{\s*(?:dano|damage)\s*=[\s\S]*?\}\}/i, `{{dano=${newDamage}\n}}`);
-    } else {
-        if (/\{\{\s*(?:desc|descrição|descricao)\s*=/i.test(updatedMacro)) {
-            updatedMacro = updatedMacro.replace(/(\{\{\s*(?:desc|descrição|descricao)\s*=)/i, `{{dano=${newDamage}\n}} $1`);
-        } else {
-            updatedMacro += ` {{dano=${newDamage}\n}}`;
-        }
-    }
-
-    // 3. Atualiza Descrição: {{desc=...}} ou {{descrição=...}} ou {{descricao=...}}
-    if (/\{\{\s*(?:desc|descrição|descricao)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(/\{\{\s*(?:desc|descrição|descricao)\s*=[\s\S]*?\}\}/i, `{{desc=${newDesc}\n}}`);
-    } else {
-        if (newDesc) {
-            updatedMacro += ` {{desc=${newDesc}\n}}`;
-        }
-    }
-
-    // Se o macro estava vazio ou sem template
-    if (!updatedMacro.includes('&{template:default}')) {
-        updatedMacro = `#Atributo-${newTrait} &{template:default} {{name=${weaponName}\n}} ${newRange ? `${rangeField} ` : ''}{{dano=${newDamage}\n}} {{desc=${newDesc}\n}}`;
-    }
+    const updatedMacro = buildWeaponMacro(macroTextarea.value || '', rawName, newTrait, newDamage, newDesc, newRange, newName);
+    const weaponName = newName || (rawName.startsWith('wea_') ? rawName.substring(4).trim() : rawName);
 
     updateOriginalInput(macroTextarea, updatedMacro);
 
@@ -370,6 +315,12 @@ function handleCardEditClick(doc, btn, abilityElements) {
     const macroTextarea = targetAbil?.querySelector('textarea, input[name*="action"]');
     const macroContent = macroTextarea ? macroTextarea.value : '';
 
+    openGeneralCardEditorForMacro(doc, abilIdx, rawName, cardType, macroContent);
+}
+
+// Abre o editor de carta (Classe, Subclasse, Esperança, Herança...) a partir do texto da macro.
+// onSave (opcional): recebe a macro nova em vez de gravar no Roll20 (usado pelo Criar Personagem)
+function openGeneralCardEditorForMacro(doc, abilIdx, rawName, cardType, macroContent, onSave = null) {
     const fieldsList = extractMacroFieldsList(macroContent);
 
     let cardTitle = '';
@@ -389,10 +340,10 @@ function handleCardEditClick(doc, btn, abilityElements) {
         effectsList.push({ key: 'Efeito', value: '' });
     }
 
-    openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, getCardCounters(macroContent), getCardImageUrl(macroContent));
+    openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, getCardCounters(macroContent), getCardImageUrl(macroContent), onSave);
 }
 
-function openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, counters = [], imageUrl = '') {
+function openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, counters = [], imageUrl = '', onSave = null) {
     const existingModal = doc.getElementById('dh-general-card-edit-modal');
     if (existingModal) existingModal.remove();
 
@@ -482,7 +433,8 @@ function openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, ef
             last.val = withCardImageLink(last.val, newImage);
         }
 
-        saveGeneralCardChanges(doc, abilIdx, rawName, newName, updatedEffects, readCounterEditor(modalOverlay));
+        if (onSave) onSave(buildGeneralCardMacro(newName, updatedEffects, readCounterEditor(modalOverlay)));
+        else saveGeneralCardChanges(doc, abilIdx, rawName, newName, updatedEffects, readCounterEditor(modalOverlay));
         closeModal();
     });
 }
@@ -498,6 +450,14 @@ function createEffectItemHTML(index, key, value) {
             <textarea class="dh-modal-textarea dh-effect-val-textarea" placeholder="O que este efeito faz...">${cleanVal}</textarea>
         </div>
     `;
+}
+
+function buildGeneralCardMacro(newName, effectsList, counters = []) {
+    let updatedMacro = `&{template:default} {{name=${newName}\n}}`;
+    effectsList.forEach(eff => {
+        updatedMacro += ` {{${eff.key}=${eff.val}\n}}`;
+    });
+    return setCardCounterFields(updatedMacro, counters);
 }
 
 function saveGeneralCardChanges(doc, abilIdx, rawName, newName, effectsList, counters = []) {
@@ -525,13 +485,7 @@ function saveGeneralCardChanges(doc, abilIdx, rawName, newName, effectsList, cou
         return;
     }
 
-    let updatedMacro = `&{template:default} {{name=${newName}\n}}`;
-    effectsList.forEach(eff => {
-        updatedMacro += ` {{${eff.key}=${eff.val}\n}}`;
-    });
-    updatedMacro = setCardCounterFields(updatedMacro, counters);
-
-    updateOriginalInput(macroTextarea, updatedMacro);
+    updateOriginalInput(macroTextarea, buildGeneralCardMacro(newName, effectsList, counters));
 
     const saveBtn = targetAbil.querySelector('.saveabil');
     if (saveBtn) saveBtn.click();
@@ -542,7 +496,8 @@ function saveGeneralCardChanges(doc, abilIdx, rawName, newName, effectsList, cou
     }, 150);
 }
 
-function openEditDomainModal(doc, abilIdx, rawName, domainData) {
+// onSave (opcional): recebe a macro nova em vez de gravar no Roll20 (usado pelo Criar Personagem)
+function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null) {
     const existingModal = doc.getElementById('dh-domain-edit-modal');
     if (existingModal) existingModal.remove();
 
@@ -596,7 +551,8 @@ function openEditDomainModal(doc, abilIdx, rawName, domainData) {
         if (newImage === null) return;
         const newDesc = withCardImageLink(modalOverlay.querySelector('#dh-edit-domain-desc').value, newImage);
 
-        saveDomainChanges(doc, abilIdx, rawName, newName, newNivel, newCusto, newDesc, readCounterEditor(modalOverlay));
+        if (onSave) onSave(buildDomainMacro(domainData.macro || '', newName, newNivel, newCusto, newDesc, readCounterEditor(modalOverlay)));
+        else saveDomainChanges(doc, abilIdx, rawName, newName, newNivel, newCusto, newDesc, readCounterEditor(modalOverlay));
         closeModal();
     });
 }
@@ -626,45 +582,7 @@ function saveDomainChanges(doc, abilIdx, rawName, newName, newNivel, newCusto, n
         return;
     }
 
-    let updatedMacro = macroTextarea.value || '';
-
-    // 1. Atualiza name
-    if (/\{\{\s*name\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(/\{\{\s*name\s*=[\s\S]*?\}\}/i, `{{name=${newName}\n}}`);
-    } else {
-        updatedMacro += ` {{name=${newName}\n}}`;
-    }
-
-    // 2. Atualiza nível
-    if (/\{\{\s*(?:nível|nivel)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(/\{\{\s*(?:nível|nivel)\s*=[\s\S]*?\}\}/i, `{{Nível=${newNivel}\n}}`);
-    } else {
-        updatedMacro += ` {{Nível=${newNivel}\n}}`;
-    }
-
-    // 3. Atualiza custo
-    if (/\{\{\s*custo\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(/\{\{\s*custo\s*=[\s\S]*?\}\}/i, `{{Custo=${newCusto}\n}}`);
-    } else {
-        updatedMacro += ` {{Custo=${newCusto}\n}}`;
-    }
-
-    // 4. Atualiza descrição
-    if (/\{\{\s*(?:descrição|descricao|desc)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
-        updatedMacro = updatedMacro.replace(/\{\{\s*(?:descrição|descricao|desc)\s*=[\s\S]*?\}\}/i, `{{Descrição=${newDesc}\n}}`);
-    } else {
-        if (newDesc) {
-            updatedMacro += ` {{Descrição=${newDesc}\n}}`;
-        }
-    }
-
-    // Se o macro estava vazio ou sem template
-    if (!updatedMacro.includes('&{template:default}')) {
-        updatedMacro = `&{template:default} {{name=${newName}\n}} {{Nível=${newNivel}\n}} {{Custo=${newCusto}\n}} {{Descrição=${newDesc}\n}}`;
-    }
-
-    // Contadores: null (chamada sem o modal) deixa os que já estão na macro
-    if (counters) updatedMacro = setCardCounterFields(updatedMacro, counters);
+    const updatedMacro = buildDomainMacro(macroTextarea.value || '', newName, newNivel, newCusto, newDesc, counters);
 
     updateOriginalInput(macroTextarea, updatedMacro);
 
@@ -959,4 +877,114 @@ function openSettingsModal(doc) {
         });
     });
     modalOverlay.querySelector('#dh-settings-close-btn').addEventListener('click', () => modalOverlay.remove());
+}
+
+// Monta a macro da carta de domínio com os valores do modal, mantendo o resto da macro atual
+function buildDomainMacro(currentMacro, newName, newNivel, newCusto, newDesc, counters = null) {
+    let updatedMacro = currentMacro;
+
+    // 1. Atualiza name
+    if (/\{\{\s*name\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(/\{\{\s*name\s*=[\s\S]*?\}\}/i, `{{name=${newName}\n}}`);
+    } else {
+        updatedMacro += ` {{name=${newName}\n}}`;
+    }
+
+    // 2. Atualiza nível
+    if (/\{\{\s*(?:nível|nivel)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(/\{\{\s*(?:nível|nivel)\s*=[\s\S]*?\}\}/i, `{{Nível=${newNivel}\n}}`);
+    } else {
+        updatedMacro += ` {{Nível=${newNivel}\n}}`;
+    }
+
+    // 3. Atualiza custo
+    if (/\{\{\s*custo\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(/\{\{\s*custo\s*=[\s\S]*?\}\}/i, `{{Custo=${newCusto}\n}}`);
+    } else {
+        updatedMacro += ` {{Custo=${newCusto}\n}}`;
+    }
+
+    // 4. Atualiza descrição
+    if (/\{\{\s*(?:descrição|descricao|desc)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(/\{\{\s*(?:descrição|descricao|desc)\s*=[\s\S]*?\}\}/i, `{{Descrição=${newDesc}\n}}`);
+    } else {
+        if (newDesc) {
+            updatedMacro += ` {{Descrição=${newDesc}\n}}`;
+        }
+    }
+
+    // Se o macro estava vazio ou sem template
+    if (!updatedMacro.includes('&{template:default}')) {
+        updatedMacro = `&{template:default} {{name=${newName}\n}} {{Nível=${newNivel}\n}} {{Custo=${newCusto}\n}} {{Descrição=${newDesc}\n}}`;
+    }
+
+    // Contadores: null (chamada sem o modal) deixa os que já estão na macro
+    if (counters) updatedMacro = setCardCounterFields(updatedMacro, counters);
+
+    return updatedMacro;
+}
+
+// Monta a macro da arma com os valores do modal, mantendo o resto da macro atual
+function buildWeaponMacro(currentMacro, rawName, newTrait, newDamage, newDesc, newRange = '', newName = '') {
+    let updatedMacro = currentMacro;
+
+    // 1. Atualiza Atributo: #Atributo-Nome
+    if (newTrait) {
+        if (/#Atributo-[^\s{]+/i.test(updatedMacro)) {
+            updatedMacro = updatedMacro.replace(/#Atributo-[^\s{]+/i, `#Atributo-${newTrait}`);
+        } else {
+            updatedMacro = `#Atributo-${newTrait} ` + updatedMacro.trim();
+        }
+    }
+
+    // Nome: {{name=...}}, que é o título da rolagem no chat e do card
+    const fallbackTitle = rawName.startsWith('wea_') ? rawName.substring(4).trim() : rawName;
+    const weaponName = newName || fallbackTitle;
+    const nameRegex = /\{\{\s*name\s*=[\s\S]*?\}\}/i;
+    if (newName) {
+        const nameField = `{{name=${newName}\n}}`;
+        if (nameRegex.test(updatedMacro)) {
+            updatedMacro = updatedMacro.replace(nameRegex, () => nameField);
+        } else if (updatedMacro.includes('&{template:default}')) {
+            updatedMacro = updatedMacro.replace('&{template:default}', () => `&{template:default} ${nameField}`);
+        }
+    }
+
+    // Alcance: {{alcance=...}} logo depois do nome; vazio tira o campo da macro
+    const rangeField = `{{alcance=${newRange}\n}}`;
+    const rangeRegex = /\s*\{\{\s*(?:alcance|range)\s*=[\s\S]*?\}\}/i;
+    if (rangeRegex.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(rangeRegex, () => (newRange ? ` ${rangeField}` : ''));
+    } else if (newRange) {
+        updatedMacro = nameRegex.test(updatedMacro)
+            ? updatedMacro.replace(nameRegex, (nameField) => `${nameField} ${rangeField}`)
+            : `${updatedMacro} ${rangeField}`;
+    }
+
+    // 2. Atualiza Dano: {{dano=...}} ou {{damage=...}}
+    if (/\{\{\s*(?:dano|damage)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(/\{\{\s*(?:dano|damage)\s*=[\s\S]*?\}\}/i, `{{dano=${newDamage}\n}}`);
+    } else {
+        if (/\{\{\s*(?:desc|descrição|descricao)\s*=/i.test(updatedMacro)) {
+            updatedMacro = updatedMacro.replace(/(\{\{\s*(?:desc|descrição|descricao)\s*=)/i, `{{dano=${newDamage}\n}} $1`);
+        } else {
+            updatedMacro += ` {{dano=${newDamage}\n}}`;
+        }
+    }
+
+    // 3. Atualiza Descrição: {{desc=...}} ou {{descrição=...}} ou {{descricao=...}}
+    if (/\{\{\s*(?:desc|descrição|descricao)\s*=[\s\S]*?\}\}/i.test(updatedMacro)) {
+        updatedMacro = updatedMacro.replace(/\{\{\s*(?:desc|descrição|descricao)\s*=[\s\S]*?\}\}/i, `{{desc=${newDesc}\n}}`);
+    } else {
+        if (newDesc) {
+            updatedMacro += ` {{desc=${newDesc}\n}}`;
+        }
+    }
+
+    // Se o macro estava vazio ou sem template
+    if (!updatedMacro.includes('&{template:default}')) {
+        updatedMacro = `#Atributo-${newTrait} &{template:default} {{name=${weaponName}\n}} ${newRange ? `${rangeField} ` : ''}{{dano=${newDamage}\n}} {{desc=${newDesc}\n}}`;
+    }
+
+    return updatedMacro;
 }

@@ -3808,3 +3808,464 @@ body.dh-docked .dh-container {
 .dh-import-pdf-status--error {
     color: #e74c3c;
 }
+
+/* Criar personagem passo a passo */
+.dh-cw-box {
+    max-width: 620px;
+    height: 88vh;
+}
+
+.dh-cw-steps {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.dh-cw-step {
+    flex: 1 1 0;
+    min-width: 70px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 4px;
+    background: #12141c;
+    border: 1px solid #2d3748;
+    border-radius: 4px;
+    color: #718096;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dh-cw-step:hover {
+    border-color: #E85D9E;
+    color: #cbd5e0;
+}
+
+.dh-cw-step-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75em;
+    font-weight: bold;
+}
+
+.dh-cw-step-label {
+    font-size: 0.66em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.dh-cw-step--done {
+    color: #E85D9E;
+}
+
+.dh-cw-step--on {
+    background: #E85D9E;
+    border-color: #E85D9E;
+    color: #12141c;
+}
+
+.dh-cw-step--on:hover {
+    color: #12141c;
+}
+
+.dh-cw-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 4px;
+}
+
+.dh-cw-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.dh-cw-body::-webkit-scrollbar-thumb {
+    background: #3c4252;
+    border-radius: 3px;
+}
+
+.dh-cw-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dh-cw-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #2d3748;
+    color: #E85D9E;
+    font-size: 0.82em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.dh-cw-card {
+    background: #12141c;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dh-cw-card .dh-effect-item {
+    background: #171a23;
+}
+
+.dh-cw-card-name {
+    flex-grow: 1;
+    font-weight: bold;
+}
+
+.dh-cw-card-title {
+    color: #cbd5e0;
+    font-size: 0.8em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.dh-cw-empty {
+    color: #718096;
+    font-size: 0.82em;
+    font-style: italic;
+}
+
+.dh-cw-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.dh-cw-grid--3 {
+    grid-template-columns: 1fr 1fr 1fr;
+}
+
+.dh-cw-hint {
+    color: #718096;
+    font-size: 0.75em;
+    line-height: 1.4;
+}
+
+.dh-cw-note {
+    padding: 7px 10px;
+    background: #12141c;
+    border-left: 3px solid #E85D9E;
+    border-radius: 4px;
+    color: #cbd5e0;
+    font-size: 0.82em;
+    line-height: 1.45;
+}
+
+.dh-cw-note strong {
+    color: #f1c40f;
+}
+
+.dh-cw-choice {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.dh-cw-choice-option {
+    flex: 1 1 0;
+    min-width: 140px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    background: #12141c;
+    border: 1px solid #3c4252;
+    border-radius: 4px;
+    color: #cbd5e0;
+    font-size: 0.82em;
+    cursor: pointer;
+}
+
+.dh-cw-choice-option input {
+    accent-color: #E85D9E;
+    margin: 0;
+}
+
+.dh-cw-choice-option--on {
+    border-color: #E85D9E;
+    color: #f1c40f;
+}
+
+.dh-cw-pool {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.dh-cw-pool-chip {
+    padding: 3px 9px;
+    border: 1px solid #E85D9E;
+    border-radius: 12px;
+    color: #f1c40f;
+    font-size: 0.85em;
+    font-weight: bold;
+}
+
+.dh-cw-pool-chip small {
+    color: #cbd5e0;
+    font-weight: normal;
+}
+
+.dh-cw-pool-chip--used {
+    border-color: #2d3748;
+    color: #4a5568;
+}
+
+.dh-cw-pool-chip--used small {
+    color: #4a5568;
+}
+
+.dh-cw-traits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dh-cw-trait-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    background: #12141c;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+}
+
+.dh-cw-trait-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.dh-cw-trait-name {
+    color: #e2e8f0;
+    font-weight: bold;
+    font-size: 0.9em;
+}
+
+.dh-cw-trait-info small {
+    color: #718096;
+    font-size: 0.72em;
+}
+
+.dh-cw-trait-values {
+    display: flex;
+    gap: 4px;
+}
+
+.dh-cw-trait-btn {
+    width: 36px;
+    padding: 5px 0;
+    background: #171a23;
+    border: 1px solid #3c4252;
+    border-radius: 4px;
+    color: #cbd5e0;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 0.85em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dh-cw-trait-btn:hover:not(:disabled) {
+    border-color: #E85D9E;
+    color: #E85D9E;
+}
+
+.dh-cw-trait-btn--on {
+    background: #E85D9E;
+    border-color: #E85D9E;
+    color: #12141c;
+}
+
+.dh-cw-trait-btn--on:hover:not(:disabled) {
+    color: #12141c;
+}
+
+.dh-cw-trait-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.dh-cw-exp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dh-cw-exp-bonus {
+    padding: 6px 10px;
+    border: 1px solid #E85D9E;
+    border-radius: 4px;
+    color: #f1c40f;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
+.dh-cw-actions {
+    align-items: center;
+}
+
+.dh-cw-actions-spacer {
+    flex: 1;
+}
+
+@media (max-width: 480px) {
+    .dh-cw-step-label {
+        display: none;
+    }
+
+    .dh-cw-step {
+        min-width: 32px;
+    }
+
+    .dh-cw-grid--3 {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.dh-cw-section > .dh-add-btn {
+    align-self: flex-start;
+}
+
+.dh-cw-subhead {
+    color: #cbd5e0;
+    font-size: 0.75em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Atributo de conjuração da subclasse */
+.dh-trait-card--spellcast {
+    border-color: #E85D9E;
+}
+
+.dh-spellcast-badge {
+    margin-top: 3px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #E85D9E;
+    font-size: 0.5em;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.dh-of .dh-of-trait .dh-spellcast-badge {
+    margin-top: 0;
+    padding: 1px 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--of-gold);
+    border-radius: 10px;
+    background: #000;
+    color: var(--of-gold);
+    font-family: var(--of-heading);
+    font-size: 0.58em;
+}
+
+/* Espaços de carta do Criar Personagem (armas e cartas de domínio) */
+.dh-cw-slots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.dh-cw-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 110px;
+    padding: 8px;
+    box-sizing: border-box;
+    border: 1px dashed #3c4252;
+    border-radius: 6px;
+    color: #718096;
+    font-size: 0.78em;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.dh-cw-slot--off {
+    opacity: 0.6;
+}
+
+.dh-cw-card-counters {
+    margin-top: 6px;
+    color: #f1c40f;
+    font-size: 0.72em;
+    font-weight: bold;
+}
+
+@media (max-width: 480px) {
+    .dh-cw-slots {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Domínios do personagem no passo 6 do Criar Personagem */
+.dh-cw-domains {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: #cbd5e0;
+    font-size: 0.85em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.dh-cw-domains strong {
+    color: #f1c40f;
+}
+
+.dh-cw-domains-empty {
+    color: #718096;
+}
+
+.dh-cw-domains-edit {
+    background: none;
+    border: 1px dashed #E85D9E;
+    border-radius: 4px;
+    padding: 2px 6px;
+    color: #E85D9E;
+    font-family: inherit;
+    font-size: 0.85em;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.dh-cw-domains-edit:hover {
+    background: rgba(232, 93, 158, 0.15);
+}

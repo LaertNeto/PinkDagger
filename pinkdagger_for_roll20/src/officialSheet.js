@@ -103,25 +103,30 @@ function getOfficialTrackerHTML(trackersMap, key, label, variant) {
     `;
 }
 
-function getOfficialTraitsHTML(traitsMap) {
+function getOfficialTraitsHTML(traitsMap, spellcastTrait = null) {
     const cards = FIXED_TRAITS.map(traitKey => {
         const data = traitsMap[traitKey];
+        const isSpellcast = traitKey === spellcastTrait;
+        const spellcastClass = isSpellcast ? ' dh-trait-card--spellcast' : '';
+        const spellcastBadge = isSpellcast ? getSpellcastBadgeHTML() : '';
         const label = capitalizeOfficialLabel(traitKey);
         const verbs = (OFFICIAL_TRAIT_VERBS[traitKey] || []).join('<br>');
         if (data && data.exists) {
             return `
-                <div class="dh-trait-card dh-of-trait" data-trait="${traitKey}" title="Rolar ${label}">
+                <div class="dh-trait-card dh-of-trait${spellcastClass}" data-trait="${traitKey}" title="Rolar ${label}">
                     <div class="dh-trait-name">${label}</div>
                     <div class="dh-of-pennant-outline"><div class="dh-trait-val dh-of-pennant">${formatOfficialModifier(data.current)}</div></div>
                     <div class="dh-of-trait-verbs">${verbs}</div>
+                    ${spellcastBadge}
                 </div>
             `;
         }
         return `
-            <div class="dh-trait-card dh-of-trait" data-missing-attr="${traitKey}">
+            <div class="dh-trait-card dh-of-trait${spellcastClass}" data-missing-attr="${traitKey}">
                 <div class="dh-trait-name">${label}</div>
                 <div class="dh-of-pennant-outline"><div class="dh-of-pennant"><button class="dh-add-missing-btn" title="Adicionar ${label}">+</button></div></div>
                 <div class="dh-of-trait-verbs">${verbs}</div>
+                ${spellcastBadge}
             </div>
         `;
     }).join('');
@@ -343,7 +348,7 @@ function buildOfficialSheetHTML(data) {
                 </div>
                 ${getOfficialTrackerHTML(trackersMap, 'armadura', 'Espaços de Armadura', 'slots')}
             </div>
-            ${getOfficialTraitsHTML(traitsMap)}
+            ${getOfficialTraitsHTML(traitsMap, data.spellcastTrait)}
         </div>
     `;
 

@@ -895,6 +895,7 @@ function populateDaggerheartData(doc) {
                         <div class="dh-choice-card-title">Personagem de Jogador (PC)</div>
                         <div class="dh-choice-card-desc">Ficha completa de herói com Atributos Principais, Rastreadores (Vida, Fadiga, Armadura, Esperança), Armas, Heranças, Classes, Domínio e Inventário.</div>
                         <button type="button" class="dh-choice-action-btn">Criar como Jogador (PC)</button>
+                        <button type="button" class="dh-choice-secondary-btn" id="dh-create-pc-wizard-btn" title="Preencher a ficha passo a passo: classe, herança, atributos, itens, experiências e cartas de domínio">${getCharacterWizardDraft(doc) ? '🧙 Continuar Personagem' : '🧙 Criar Passo a Passo'}</button>
                         <button type="button" class="dh-choice-secondary-btn" id="dh-import-pc-pdf-btn" title="Preencher a ficha a partir do PDF da ficha oficial preenchível">📄 Importar de PDF</button>
                     </div>
                     <div class="dh-choice-card" id="dh-choose-npc-card">
@@ -925,6 +926,11 @@ function populateDaggerheartData(doc) {
                 </details>
             </div>
         `;
+
+        root.querySelector('#dh-create-pc-wizard-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation(); // o clique no card cria a ficha vazia
+            openCharacterWizardModal(doc);
+        });
 
         root.querySelector('#dh-import-pc-pdf-btn')?.addEventListener('click', (e) => {
             e.stopPropagation(); // o clique no card cria a ficha vazia
@@ -995,14 +1001,20 @@ function populateDaggerheartData(doc) {
         };
     }
 
+    // O atributo de conjuração da subclasse ganha um selo "Conjuração" (nas visualizações Clássica, Simplificada e Oficial)
+    const spellcastTrait = getSpellcastTraitKey(doc);
+
     let traitsHTML = '<div class="dh-section-title"><span>Atributos Principais</span></div><div class="dh-traits-grid" id="dh-traits-container">';
     fixedTraits.forEach(traitKey => {
         const data = traitsMap[traitKey];
         const displayName = traitKey.charAt(0).toUpperCase() + traitKey.slice(1);
+        const isSpellcast = traitKey === spellcastTrait;
+        const spellcastClass = isSpellcast ? ' dh-trait-card--spellcast' : '';
+        const spellcastBadge = isSpellcast ? getSpellcastBadgeHTML() : '';
         if (data && data.exists) {
-            traitsHTML += `<div class="dh-trait-card" data-trait="${traitKey}"><div class="dh-trait-name">${displayName}</div><div class="dh-trait-val">${data.current}</div></div>`;
+            traitsHTML += `<div class="dh-trait-card${spellcastClass}" data-trait="${traitKey}"><div class="dh-trait-name">${displayName}</div><div class="dh-trait-val">${data.current}</div>${spellcastBadge}</div>`;
         } else {
-            traitsHTML += `<div class="dh-trait-card" data-missing-attr="${traitKey}"><div class="dh-trait-name">${displayName}</div><button class="dh-add-missing-btn" style="margin-top:4px;">+</button></div>`;
+            traitsHTML += `<div class="dh-trait-card${spellcastClass}" data-missing-attr="${traitKey}"><div class="dh-trait-name">${displayName}</div><button class="dh-add-missing-btn" style="margin-top:4px;">+</button>${spellcastBadge}</div>`;
         }
     });
     traitsHTML += '</div>';
@@ -1475,7 +1487,7 @@ function populateDaggerheartData(doc) {
         if (headerMeta) headerMeta.style.display = 'none';
         root.innerHTML = buildOfficialSheetHTML({
             charName: getSheetCharacterName(doc),
-            nivelVal, profVal, traitsMap, trackersMap, defenses,
+            nivelVal, profVal, traitsMap, spellcastTrait, trackersMap, defenses,
             expCardsHTML, expCount,
             heritageItems, classItems, weaponItems, domainItems,
             customStatsHTML, generalAbilitiesHTML, finalLevelHTML, textsHTML,
