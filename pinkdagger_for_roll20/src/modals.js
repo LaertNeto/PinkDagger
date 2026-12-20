@@ -505,12 +505,21 @@ function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null) {
     modalOverlay.id = 'dh-domain-edit-modal';
     modalOverlay.className = 'dh-modal-overlay';
 
+    const isBook = !!domainData.isBook;
+    const bookEffects = domainData.effects?.length ? domainData.effects : [{ name: '', text: '', image: '' }];
+
     modalOverlay.innerHTML = `
         <div class="dh-modal-box">
             <h3 class="dh-modal-title">Editar Carta de Domínio: ${domainData.name || 'Domínio'}</h3>
             <div class="dh-modal-field">
                 <label>Nome da Carta:</label>
-                <input type="text" class="dh-modal-input" id="dh-edit-domain-name" value="${domainData.name || ''}" placeholder="Nome da carta de domínio">
+                <div class="dh-domain-name-row">
+                    <input type="text" class="dh-modal-input" id="dh-edit-domain-name" value="${escapeHtml(domainData.name || '')}" placeholder="Nome da carta de domínio">
+                    <label class="dh-book-toggle" title="Carta com vários efeitos, cada um com nome, texto e imagem própria">
+                        <input type="checkbox" id="dh-edit-domain-book" ${isBook ? 'checked' : ''}>
+                        <span>📖 Livro</span>
+                    </label>
+                </div>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="dh-modal-field">
@@ -522,11 +531,19 @@ function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null) {
                     <input type="text" class="dh-modal-input" id="dh-edit-domain-custo" value="${domainData.custo || ''}" placeholder="Ex: 0, 1 Esperança...">
                 </div>
             </div>
-            <div class="dh-modal-field">
-                <label>Descrição / Efeito:</label>
-                <textarea class="dh-modal-textarea" id="dh-edit-domain-desc" placeholder="O que a carta de domínio faz...">${domainData.desc || ''}</textarea>
+            <div class="dh-domain-simple-fields" ${isBook ? 'hidden' : ''}>
+                <div class="dh-modal-field">
+                    <label>Descrição / Efeito:</label>
+                    <textarea class="dh-modal-textarea" id="dh-edit-domain-desc" placeholder="O que a carta de domínio faz...">${domainData.desc || ''}</textarea>
+                </div>
+                ${getCardImageFieldHTML(domainData.image || '')}
             </div>
-            ${getCardImageFieldHTML(domainData.image || '')}
+            <div class="dh-modal-field dh-domain-book-fields" ${isBook ? '' : 'hidden'}>
+                <label>Efeitos do Livro:</label>
+                <div class="dh-settings-hint">Cada efeito tem nome, texto e imagem ou GIF próprios. No chat, cada um vira uma linha da carta, com a imagem embaixo do texto.</div>
+                <div class="dh-effects-container dh-book-effects-editor">${bookEffects.map(getBookEffectEditorHTML).join('')}</div>
+                <button type="button" class="dh-add-effect-btn dh-add-book-effect-btn">+ Adicionar Efeito</button>
+            </div>
             ${getCounterEditorHTML(domainData.counters || [])}
             <div class="dh-modal-actions">
                 <button type="button" class="dh-modal-btn dh-modal-btn-cancel" id="dh-edit-domain-cancel">Cancelar</button>
@@ -542,22 +559,119 @@ function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null) {
     modalOverlay.querySelector('#dh-edit-domain-cancel').addEventListener('click', closeModal);
     setupCounterEditor(modalOverlay);
     setupCardImageField(modalOverlay);
+    setupBookEffectsEditor(modalOverlay);
+
+    const bookCheckbox = modalOverlay.querySelector('#dh-edit-domain-book');
+    const simpleFields = modalOverlay.querySelector('.dh-domain-simple-fields');
+    const bookFields = modalOverlay.querySelector('.dh-domain-book-fields');
+    const descInput = modalOverlay.querySelector('#dh-edit-domain-desc');
+    const imageInput = modalOverlay.querySelector('.dh-card-image-input');
+    const effectsEditor = modalOverlay.querySelector('.dh-book-effects-editor');
+
+    // Ao trocar de modo, o texto passa de um formato para o outro para nada se perder
+    bookCheckbox.addEventListener('change', () => {
+        if (bookCheckbox.checked) {
+            const effects = readBookEffectsEditor(modalOverlay, false).filter(eff => eff.name || eff.text || eff.image);
+            const desc = descInput.value.trim();
+            const image = sanitizeCardImageUrl(imageInput.value);
+            if (effects.length === 0 && (desc || image)) {
+                effectsEditor.innerHTML = getBookEffectEditorHTML({ name: '', text: desc, image });
+            }
+        } else if (!descInput.value.trim()) {
+            const effects = readBookEffectsEditor(modalOverlay, false).filter(eff => eff.name || eff.text);
+            // "Efeito" é o nome padrão de quem ficou sem nome: não vale a pena repetir no texto
+            const hasRealName = (eff) => eff.name && eff.name.toLowerCase() !== 'efeito';
+            descInput.value = effects.map(eff => (hasRealName(eff) ? `${eff.name}: ${eff.text}` : eff.text).trim()).join('\n\n');
+            const firstImage = readBookEffectsEditor(modalOverlay, false).find(eff => eff.image)?.image || '';
+            if (firstImage && !imageInput.value.trim()) {
+                imageInput.value = firstImage;
+                imageInput.dispatchEvent(new Event('input'));
+            }
+        }
+        simpleFields.hidden = bookCheckbox.checked;
+        bookFields.hidden = !bookCheckbox.checked;
+    });
 
     modalOverlay.querySelector('#dh-edit-domain-save').addEventListener('click', () => {
         const newName = modalOverlay.querySelector('#dh-edit-domain-name').value.trim() || domainData.name || rawName;
         const newNivel = modalOverlay.querySelector('#dh-edit-domain-nivel').value.trim() || '1';
         const newCusto = modalOverlay.querySelector('#dh-edit-domain-custo').value.trim() || '0';
-        const newImage = readCardImageField(modalOverlay);
-        if (newImage === null) return;
-        const newDesc = withCardImageLink(modalOverlay.querySelector('#dh-edit-domain-desc').value, newImage);
+        const counters = readCounterEditor(modalOverlay);
+        let buildMacro;
 
-        if (onSave) onSave(buildDomainMacro(domainData.macro || '', newName, newNivel, newCusto, newDesc, readCounterEditor(modalOverlay)));
-        else saveDomainChanges(doc, abilIdx, rawName, newName, newNivel, newCusto, newDesc, readCounterEditor(modalOverlay));
+        if (bookCheckbox.checked) {
+            const effects = readBookEffectsEditor(modalOverlay, true);
+            if (effects === null) return;
+            buildMacro = (currentMacro) => buildDomainBookMacro(currentMacro, newName, newNivel, newCusto, effects, counters);
+        } else {
+            const newImage = readCardImageField(modalOverlay);
+            if (newImage === null) return;
+            const newDesc = withCardImageLink(descInput.value, newImage);
+            // Uma carta que era Livro volta a ser normal: a macro é montada de novo, sem os efeitos
+            buildMacro = (currentMacro) => buildDomainMacro(isDomainBookMacro(currentMacro) ? getDomainMacroBase(currentMacro) : currentMacro, newName, newNivel, newCusto, newDesc, counters);
+        }
+
+        if (onSave) onSave(buildMacro(domainData.macro || ''));
+        else saveDomainChanges(doc, abilIdx, rawName, newName, buildMacro);
         closeModal();
     });
 }
 
-function saveDomainChanges(doc, abilIdx, rawName, newName, newNivel, newCusto, newDesc, counters = null) {
+// Um efeito no editor da carta-livro: nome, texto e link da imagem com prévia
+function getBookEffectEditorHTML(effect = { name: '', text: '', image: '' }) {
+    return `
+        <div class="dh-effect-item dh-book-effect-item">
+            <div class="dh-effect-item-header">
+                <input type="text" class="dh-modal-input dh-effect-key-input" value="${escapeHtml(effect.name || '')}" placeholder="Nome do efeito (ex.: Chama Selvagem)">
+                <button type="button" class="dh-effect-remove-btn" title="Remover efeito">🗑️</button>
+            </div>
+            <textarea class="dh-modal-textarea dh-effect-val-textarea" placeholder="O que este efeito faz...">${effect.text || ''}</textarea>
+            <input type="url" class="dh-modal-input dh-book-effect-image-input" value="${escapeHtml(effect.image || '')}" placeholder="Link da imagem ou GIF do efeito (opcional)">
+            <div class="dh-card-image-preview dh-book-effect-image-preview">${effect.image ? `<img src="${escapeHtml(effect.image)}" alt="">` : ''}</div>
+        </div>
+    `;
+}
+
+function setupBookEffectsEditor(modalOverlay) {
+    const list = modalOverlay.querySelector('.dh-book-effects-editor');
+    list.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('.dh-effect-remove-btn');
+        if (removeBtn) removeBtn.closest('.dh-book-effect-item').remove();
+    });
+    list.addEventListener('input', (e) => {
+        if (!e.target.classList.contains('dh-book-effect-image-input')) return;
+        const url = sanitizeCardImageUrl(e.target.value);
+        e.target.closest('.dh-book-effect-item').querySelector('.dh-book-effect-image-preview').innerHTML = url ? `<img src="${escapeHtml(url)}" alt="">` : '';
+    });
+    modalOverlay.querySelector('.dh-add-book-effect-btn').addEventListener('click', () => {
+        list.insertAdjacentHTML('beforeend', getBookEffectEditorHTML());
+        list.lastElementChild.querySelector('.dh-effect-key-input').focus();
+    });
+}
+
+// Lê os efeitos do editor. Com validate, ignora efeitos vazios e devolve null (com aviso)
+// quando algum link de imagem não é válido.
+function readBookEffectsEditor(modalOverlay, validate) {
+    const effects = [];
+    for (const item of modalOverlay.querySelectorAll('.dh-book-effect-item')) {
+        const name = item.querySelector('.dh-effect-key-input').value.trim();
+        const text = item.querySelector('.dh-effect-val-textarea').value.trim();
+        const rawImage = item.querySelector('.dh-book-effect-image-input').value.trim();
+        const image = sanitizeCardImageUrl(rawImage);
+        if (validate) {
+            if (!name && !text && !rawImage) continue;
+            if (rawImage && !image) {
+                alert(`O link da imagem do efeito "${name || 'sem nome'}" precisa começar com http:// ou https:// e não pode ter espaços, aspas, parênteses ou chaves.`);
+                return null;
+            }
+        }
+        effects.push({ name, text, image });
+    }
+    return effects;
+}
+
+// buildMacro(macroAtual) devolve a macro nova da carta
+function saveDomainChanges(doc, abilIdx, rawName, newName, buildMacro) {
     const abilityElements = doc.querySelectorAll('.attributesabilities .abilities .abil');
     let targetAbil = abilityElements[abilIdx];
 
@@ -582,9 +696,7 @@ function saveDomainChanges(doc, abilIdx, rawName, newName, newNivel, newCusto, n
         return;
     }
 
-    const updatedMacro = buildDomainMacro(macroTextarea.value || '', newName, newNivel, newCusto, newDesc, counters);
-
-    updateOriginalInput(macroTextarea, updatedMacro);
+    updateOriginalInput(macroTextarea, buildMacro(macroTextarea.value || ''));
 
     const saveBtn = targetAbil.querySelector('.saveabil');
     if (saveBtn) saveBtn.click();
@@ -719,15 +831,16 @@ function collectDomainAndVaultCards(doc) {
         if (!isActive && !lowerName.startsWith('vau_')) return;
 
         const macroTextarea = abil.querySelector('textarea, input[name*="action"]');
-        const fields = extractMacroFields(macroTextarea ? macroTextarea.value : '');
-        const nivel = fields['nível'] || fields['nivel'];
-        const desc = fields['descrição'] || fields['descricao'] || fields['desc'];
+        const parsed = parseDomainCardMacro(macroTextarea ? macroTextarea.value : '', rawName);
         const card = {
             rawName,
-            name: fields['name'] ? formatTextWithNewlines(fields['name']) : rawName.substring(4).trim(),
-            nivel: nivel ? formatTextWithNewlines(nivel) : '-',
-            custo: fields['custo'] ? formatTextWithNewlines(fields['custo']) : '-',
-            desc: formatCardText(stripCardImageLinks(desc)) || 'Sem descrição.'
+            name: parsed.name,
+            nivel: parsed.nivel || '-',
+            custo: parsed.custo || '-',
+            // Livro: o nome e o texto de cada efeito, sem as imagens (o tooltip fica pequeno)
+            desc: parsed.isBook
+                ? parsed.effects.map(eff => `<strong>${escapeHtml(eff.name)}:</strong> ${formatCardText(eff.text)}`).join('\n\n') || 'Sem efeitos.'
+                : formatCardText(parsed.desc) || 'Sem descrição.'
         };
         (isActive ? cards.active : cards.vault).push(card);
     });

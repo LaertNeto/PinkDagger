@@ -203,15 +203,32 @@ function getOfficialFeatureCardHTML(item) {
     `;
 }
 
+// Efeitos da carta-livro: um painel branco por efeito, com o nome numa etiqueta preta e o GIF
+// do efeito numa faixa em cima (todos os GIFs aparecem, um em cada efeito)
+function getOfficialBookEffectsHTML(effects) {
+    if (!effects.length) return '<div class="dh-of-card-body"><div class="dh-heritage-effect">Sem efeitos.</div></div>';
+    return `<div class="dh-of-book-effects">${effects.map((eff, idx) => {
+        const nameHTML = `<div class="dh-of-book-effect-name">${escapeHtml(eff.name)}</div>`;
+        return `
+        <div class="dh-of-book-effect" data-effect-idx="${idx}" title="Rolar ${escapeHtml(eff.name)}">
+            ${eff.image ? `<div class="dh-of-book-effect-image" style="--dh-card-image: url('${escapeHtml(eff.image)}')">${nameHTML}</div>` : nameHTML}
+            ${eff.text ? `<div class="dh-heritage-effect">${formatCardText(eff.text)}</div>` : ''}
+        </div>`;
+    }).join('')}</div>`;
+}
+
 function getOfficialDomainCardHTML(card) {
+    const body = card.isBook
+        ? getOfficialBookEffectsHTML(card.effects || [])
+        : (card.desc ? `<div class="dh-of-card-body"><div class="dh-heritage-effect">${card.desc}</div></div>` : '');
     return `
-        <div class="dh-domain-card dh-of-card${getOfficialCardImageAttrs(card.image)}" data-card-fullname="${card.rawName}">
+        <div class="dh-domain-card dh-of-card${card.isBook ? ' dh-of-card--book' : ''}${getOfficialCardImageAttrs(card.image)}" data-card-fullname="${card.rawName}">
             <div class="dh-of-card-head">
                 <span class="dh-of-card-title">${card.name}</span>
-                <span class="dh-of-card-tag">Domínio</span>
+                <span class="dh-of-card-tag">${card.isBook ? 'Domínio · Livro' : 'Domínio'}</span>
                 <button class="dh-card-edit-btn" data-abil-idx="${card.abilIdx}" data-card-fullname="${card.rawName}" title="Editar Carta de Domínio">✏️</button>
             </div>
-            ${card.desc ? `<div class="dh-of-card-body"><div class="dh-heritage-effect">${card.desc}</div></div>` : ''}
+            ${body}
             <div class="dh-of-card-foot">
                 <span class="dh-of-chip"><strong>${card.nivel}</strong><small>Nível</small></span>
                 <span class="dh-of-chip"><strong>${card.custo}</strong><small>Custo</small></span>

@@ -1294,30 +1294,30 @@ function populateDaggerheartData(doc) {
                 const macroTextarea = abil.querySelector('textarea, input[name*="action"]');
                 const macroContent = macroTextarea ? macroTextarea.value : '';
 
-                const fields = extractMacroFields(macroContent);
-                const fallbackName = rawName.substring(4).trim();
-                const cardName = fields['name'] ? formatTextWithNewlines(fields['name']) : fallbackName;
-                const cardNivel = fields['nível'] || fields['nivel'] ? formatTextWithNewlines(fields['nível'] || fields['nivel']) : '-';
-                const cardCusto = fields['custo'] ? formatTextWithNewlines(fields['custo']) : '-';
-                const rawDomainDesc = fields['descrição'] || fields['descricao'] || fields['desc'] || '';
-                const image = getCardImageUrl(rawDomainDesc);
-                const cardDesc = formatCardText(stripCardImageLinks(rawDomainDesc)) || (image ? '' : 'Sem descrição.');
+                const card = parseDomainCardMacro(macroContent, rawName);
+                const cardName = card.name;
+                const cardNivel = card.nivel || '-';
+                const cardCusto = card.custo || '-';
+                const image = card.image;
+                const cardDesc = formatCardText(card.desc) || (image || card.isBook ? '' : 'Sem descrição.');
+                const counters = card.counters;
 
-                const counters = getCardCounters(macroContent);
-
-                domainItems.push({ rawName, abilIdx, name: cardName, nivel: cardNivel, custo: cardCusto, desc: cardDesc, counters, image });
+                domainItems.push({ rawName, abilIdx, name: cardName, nivel: cardNivel, custo: cardCusto, desc: cardDesc, counters, image, isBook: card.isBook, effects: card.effects });
                 domainCardsHTML += `
-                    <div class="dh-domain-card" data-card-fullname="${rawName}">
+                    <div class="dh-domain-card${card.isBook ? ' dh-domain-card--book' : ''}" data-card-fullname="${rawName}">
                         <div class="dh-domain-header">
                             <div style="display: flex; gap: 8px; align-items: center;">
                                 <span>Nível: ${cardNivel}</span>
                                 <span>Custo: ${cardCusto}</span>
+                                ${card.isBook ? '<span class="dh-book-tag">📖 Livro</span>' : ''}
                             </div>
                             <button class="dh-card-edit-btn" data-abil-idx="${abilIdx}" data-card-fullname="${rawName}" title="Editar Carta de Domínio">✏️</button>
                         </div>
                         <div class="dh-domain-name">${cardName}</div>
-                        ${getCardImageHTML(image)}
-                        ${cardDesc ? `<div class="dh-domain-desc">${cardDesc}</div>` : ''}
+                        ${card.isBook ? getDomainBookEffectsHTML(card.effects) : `
+                            ${getCardImageHTML(image)}
+                            ${cardDesc ? `<div class="dh-domain-desc">${cardDesc}</div>` : ''}
+                        `}
                         ${getCardCountersHTML(rawName, counters)}
                     </div>
                 `;
@@ -1729,8 +1729,15 @@ function populateDaggerheartData(doc) {
     const domainsContainer = root.querySelector('#dh-domains-container');
     if (domainsContainer) {
         domainsContainer.querySelectorAll('.dh-domain-card').forEach(card => {
-            card.addEventListener('click', () => {
+            card.addEventListener('click', (e) => {
                 const fullName = card.getAttribute('data-card-fullname');
+                // Livro: cada feitiço rola sozinho; clicar fora deles não rola a carta inteira
+                const isBook = card.classList.contains('dh-domain-card--book') || card.classList.contains('dh-of-card--book');
+                if (isBook) {
+                    const effectElem = e.target.closest('[data-effect-idx]');
+                    if (effectElem) rollDomainBookEffect(doc, fullName, parseInt(effectElem.getAttribute('data-effect-idx'), 10));
+                    return;
+                }
                 triggerRollForAbilityName(doc, fullName);
             });
         });
@@ -1746,21 +1753,8 @@ function populateDaggerheartData(doc) {
                 const macroTextarea = targetAbil?.querySelector('textarea, input[name*="action"]');
                 const macroContent = macroTextarea ? macroTextarea.value : '';
 
-                const fields = extractMacroFields(macroContent);
-                const cardName = fields['name'] ? formatTextWithNewlines(fields['name']) : (rawName.startsWith('dom_') ? rawName.substring(4).trim() : rawName);
-                const cardNivel = fields['nível'] || fields['nivel'] ? formatTextWithNewlines(fields['nível'] || fields['nivel']) : '1';
-                const cardCusto = fields['custo'] ? formatTextWithNewlines(fields['custo']) : '0';
-                const rawDomainDesc = fields['descrição'] || fields['descricao'] || fields['desc'] || '';
-                const cardDesc = formatTextWithNewlines(stripCardImageLinks(rawDomainDesc));
-
-                openEditDomainModal(doc, abilIdx, rawName, {
-                    name: cardName,
-                    nivel: cardNivel,
-                    custo: cardCusto,
-                    desc: cardDesc,
-                    image: getCardImageUrl(rawDomainDesc),
-                    counters: getCardCounters(macroContent)
-                });
+                const card = parseDomainCardMacro(macroContent, rawName.startsWith('dom_') ? rawName : `dom_${rawName}`);
+                openEditDomainModal(doc, abilIdx, rawName, { ...card, nivel: card.nivel || '1', custo: card.custo || '0' });
             });
         });
     }

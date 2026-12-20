@@ -422,34 +422,28 @@ function openCharacterWizardModal(doc) {
 
     // Os dados da carta de domínio lidos da macro, do mesmo jeito que a ficha lê
     const readDomainCard = (macro) => {
-        const fields = extractMacroFields(macro);
-        const rawDesc = fields['descrição'] || fields['descricao'] || fields['desc'] || '';
-        return {
-            macro,
-            name: getWizardCardName(macro),
-            nivel: formatTextWithNewlines(fields['nível'] || fields['nivel'] || '1'),
-            custo: formatTextWithNewlines(fields['custo'] || '0'),
-            desc: formatTextWithNewlines(stripCardImageLinks(rawDesc)),
-            image: getCardImageUrl(rawDesc),
-            counters: getCardCounters(macro)
-        };
+        const card = parseDomainCardMacro(macro);
+        return { ...card, name: getWizardCardName(macro), nivel: card.nivel || '1', custo: card.custo || '0' };
     };
 
     const renderDomainCard = (slotKey, macro, idx) => {
         const card = readDomainCard(macro);
         const desc = formatCardText(card.desc) || (card.image ? '' : 'Sem descrição.');
         return `
-            <div class="dh-domain-card">
+            <div class="dh-domain-card${card.isBook ? ' dh-domain-card--book' : ''}">
                 <div class="dh-domain-header">
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <span>Nível: ${escapeHtml(card.nivel)}</span>
                         <span>Custo: ${escapeHtml(card.custo)}</span>
+                        ${card.isBook ? '<span class="dh-book-tag">📖 Livro</span>' : ''}
                     </div>
                     ${cardButtons(slotKey, idx, 'Carta de Domínio')}
                 </div>
                 <div class="dh-domain-name">${escapeHtml(card.name)}</div>
-                ${getCardImageHTML(card.image)}
-                ${desc ? `<div class="dh-domain-desc">${desc}</div>` : ''}
+                ${card.isBook ? getDomainBookEffectsHTML(card.effects) : `
+                    ${getCardImageHTML(card.image)}
+                    ${desc ? `<div class="dh-domain-desc">${desc}</div>` : ''}
+                `}
                 ${countersText(macro)}
             </div>`;
     };

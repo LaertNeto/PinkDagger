@@ -252,6 +252,85 @@ function getCardImageHTML(url) {
     return url ? `<div class="dh-card-image"><img src="${escapeHtml(url)}" alt="" loading="lazy"></div>` : '';
 }
 
+// ---------------------------------------------------------------------------
+// Cartas de domínio. Uma carta normal tem {{Descrição=...}}; uma carta "Livro" ({{Tipo=Livro}})
+// tem vários efeitos, um campo cada, com nome, texto e imagem própria:
+//   {{name=Livro de Tyfar}} {{Tipo=Livro}} {{Nível=1}} {{Custo=2}} {{Chama Selvagem=texto [x](gif)}} ...
+// No chat do Roll20 cada efeito vira uma linha com o nome à esquerda e o texto + GIF à direita.
+// ---------------------------------------------------------------------------
+// O Tipo (Livro, ou Feitiço/Habilidade/Grimório da importação de PDF) e o Domínio não são efeitos
+const DOMAIN_META_KEYS = ['name', 'tipo', 'nível', 'nivel', 'custo', 'domínio', 'dominio'];
+
+function isDomainBookMacro(macroText) {
+    const tipo = formatTextWithNewlines(extractMacroFields(macroText || '')['tipo'] || '');
+    return /^(livro|book)$/i.test(tipo);
+}
+
+// Dados da carta de domínio lidos da macro (textos ainda sem HTML; nivel/custo vazios quando faltam)
+function parseDomainCardMacro(macroText, rawName = '') {
+    const macro = macroText || '';
+    const fields = extractMacroFields(macro);
+    const rawDesc = fields['descrição'] || fields['descricao'] || fields['desc'] || '';
+    const isBook = isDomainBookMacro(macro);
+    const effects = !isBook ? [] : extractMacroFieldsList(macro)
+        .filter(f => !f.isName && !DOMAIN_META_KEYS.includes(f.key.toLowerCase()) && !parseCardCounter(f.value))
+        .map(f => ({
+            name: formatTextWithNewlines(f.key),
+            text: formatTextWithNewlines(stripCardImageLinks(f.value)),
+            image: getCardImageUrl(f.value)
+        }));
+    return {
+        macro,
+        name: fields['name'] ? formatTextWithNewlines(fields['name']) : String(rawName).substring(4).trim(),
+        nivel: formatTextWithNewlines(fields['nível'] || fields['nivel'] || ''),
+        custo: formatTextWithNewlines(fields['custo'] || ''),
+        isBook,
+        desc: isBook ? '' : formatTextWithNewlines(stripCardImageLinks(rawDesc)),
+        image: isBook ? '' : getCardImageUrl(rawDesc),
+        effects,
+        counters: getCardCounters(macro)
+    };
+}
+
+// Nome do efeito vira a chave do campo: sem "=", "{" e "}", e sem bater com os campos da carta
+function sanitizeBookEffectName(name) {
+    const clean = String(name ?? '').replace(/[={}]/g, '').replace(/\s+/g, ' ').trim() || 'Efeito';
+    return DOMAIN_META_KEYS.includes(clean.toLowerCase()) ? `Efeito ${clean}` : clean;
+}
+
+// Começo de uma macro de carta de domínio montada do zero: o que vinha antes do template
+// e o campo Domínio da macro atual (se houver) são mantidos
+function getDomainMacroBase(currentMacro) {
+    const macro = currentMacro || '';
+    const templateIdx = macro.indexOf('&{template:');
+    const prefix = templateIdx > 0 ? `${macro.substring(0, templateIdx).trim()} ` : '';
+    const fields = extractMacroFields(macro);
+    const domain = formatTextWithNewlines(fields['domínio'] || fields['dominio'] || '');
+    return `${prefix}&{template:default}${domain ? ` {{Domínio=${domain}\n}}` : ''}`;
+}
+
+// Macro da carta-livro
+function buildDomainBookMacro(currentMacro, name, nivel, custo, effects, counters = []) {
+    let macro = getDomainMacroBase(currentMacro).replace('&{template:default}', `&{template:default} {{name=${name}\n}}`)
+        + ` {{Tipo=Livro\n}} {{Nível=${nivel}\n}} {{Custo=${custo}\n}}`;
+    effects.forEach(eff => {
+        macro += ` {{${sanitizeBookEffectName(eff.name)}=${withCardImageLink(eff.text, eff.image)}\n}}`;
+    });
+    return setCardCounterFields(macro, counters);
+}
+
+// Efeitos da carta-livro nas visualizações Clássica e Simplificada: nome, GIF e texto de cada um.
+// Cada efeito rola sozinho no chat (data-effect-idx); no Simplificado só os nomes aparecem.
+function getDomainBookEffectsHTML(effects) {
+    if (!effects.length) return '<div class="dh-domain-desc">Sem efeitos.</div>';
+    return `<div class="dh-book-effects">${effects.map((eff, idx) => `
+        <div class="dh-book-effect" data-effect-idx="${idx}" title="Rolar ${escapeHtml(eff.name)}">
+            <div class="dh-book-effect-name">${escapeHtml(eff.name)}</div>
+            ${getCardImageHTML(eff.image)}
+            ${eff.text ? `<div class="dh-domain-desc">${formatCardText(eff.text)}</div>` : ''}
+        </div>`).join('')}</div>`;
+}
+
 // Alcance da arma: campo {{alcance=...}} da macro (ou {{range=...}})
 function getWeaponRange(fields) {
     return formatTextWithNewlines(fields['alcance'] || fields['range'] || '');

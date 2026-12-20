@@ -62,8 +62,7 @@ function buildAbilityCall(doc, abilName) {
     return `%{${who}|${abilName}}`;
 }
 
-// Envia a macro sussurrada para o mestre, falando como o personagem da ficha.
-// O "Falando como" e o texto que já estava no chat voltam ao que eram depois do envio.
+// Envia a macro sussurrada para o mestre, falando como o personagem da ficha
 function sendGmRoll(doc, abilName) {
     const chat = getRoll20Chat(doc);
     const abilityCall = buildAbilityCall(doc, abilName);
@@ -72,7 +71,12 @@ function sendGmRoll(doc, abilName) {
         alert('GM Roll: não foi possível encontrar o chat do Roll20, então a rolagem não foi enviada. Desligue o GM Roll para rolar normalmente.');
         return;
     }
+    sendChatAsSheetCharacter(chat, doc, `/w gm ${abilityCall}`);
+}
 
+// Envia um texto pelo chat do Roll20 falando como o personagem da ficha.
+// O "Falando como" e o texto que já estava no chat voltam ao que eram depois do envio.
+function sendChatAsSheetCharacter(chat, doc, text) {
     const { input, sendBtn, speakingAs } = chat;
     const typedText = input.value;
     const previousSpeaker = speakingAs?.value;
@@ -82,13 +86,37 @@ function sendGmRoll(doc, abilName) {
         Array.from(speakingAs.options).some(option => option.value === speakerValue);
 
     if (canSpeakAsCharacter) speakingAs.value = speakerValue;
-    input.value = `/w gm ${abilityCall}`;
+    input.value = text;
     sendBtn.click();
 
     setTimeout(() => {
         if (canSpeakAsCharacter && speakingAs.value === speakerValue) speakingAs.value = previousSpeaker;
         if (typedText && !input.value) input.value = typedText;
     }, 100);
+}
+
+// Feitiço de uma Carta de Domínio Livro: rola só aquele efeito, não a macro da carta inteira.
+// A mensagem é montada aqui e enviada pelo chat, como o personagem (e sussurrada com o GM Roll).
+function rollDomainBookEffect(doc, rawName, effectIdx) {
+    const abil = findAbilityElementByName(doc, rawName);
+    const macro = abil?.querySelector('textarea, input[name*="action"]')?.value || '';
+    const card = parseDomainCardMacro(macro, rawName);
+    const effect = card.effects[effectIdx];
+    if (!effect) return;
+
+    const chat = getRoll20Chat(doc);
+    if (!chat) {
+        alert('Não foi possível encontrar o chat do Roll20 para rolar este efeito. Abra a ficha pela janela do Roll20 (não em pop-out sozinha).');
+        return;
+    }
+
+    // Fora da macro, @{atributo} precisa dizer de quem é: @{Nome do Personagem|atributo}
+    const charName = getSheetCharacterName(doc);
+    const withOwner = (text) => charName ? text.replace(/@\{([^}|]+)\}/g, (all, attr) => `@{${charName}|${attr}}`) : text;
+
+    const message = `&{template:default} {{name=${effect.name}\n}} {{Livro=${card.name}\n}}`
+        + ` {{Efeito=${withOwner(withCardImageLink(effect.text, effect.image))}\n}}`;
+    sendChatAsSheetCharacter(chat, doc, isGmRollEnabled(doc) ? `/w gm ${message}` : message);
 }
 
 function updateGmRollButton(doc) {

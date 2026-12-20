@@ -3659,6 +3659,198 @@ body.dh-docked .dh-container {
     border-radius: 4px;
 }
 
+/* ==========================================================================
+   Carta de Domínio "Livro": vários efeitos, cada um com nome, texto e GIF
+   ========================================================================== */
+.dh-modal-box [hidden] {
+    display: none !important;
+}
+
+.dh-domain-name-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dh-domain-name-row .dh-modal-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.dh-modal-field label.dh-book-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border: 1px solid #E85D9E;
+    border-radius: 4px;
+    color: #E85D9E;
+    font-size: 0.8em;
+    cursor: pointer;
+    user-select: none;
+}
+
+.dh-book-toggle input {
+    accent-color: #E85D9E;
+    margin: 0;
+    cursor: pointer;
+}
+
+.dh-book-toggle:has(input:checked) {
+    background: #E85D9E;
+    color: #12141c;
+}
+
+.dh-book-effects-editor {
+    max-height: 420px;
+}
+
+.dh-book-effect-item .dh-book-effect-image-input {
+    font-size: 0.8em;
+}
+
+.dh-book-effect-item .dh-card-image-preview img {
+    max-height: 90px;
+    margin-top: 0;
+}
+
+/* Clássica / Simplificada */
+.dh-book-tag {
+    color: #E85D9E;
+}
+
+.dh-book-effects {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dh-book-effect {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    background: #12141c;
+    border: 1px solid #3c4252;
+    border-left: 3px solid #c89d54;
+    border-radius: 4px;
+}
+
+.dh-book-effect-name {
+    font-size: 0.78em;
+    font-weight: bold;
+    color: #f1c40f;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.dh-book-effect .dh-card-image img {
+    max-height: 110px;
+}
+
+/* A carta-livro não rola inteira: quem rola é cada feitiço */
+.dh-domain-card--book,
+.dh-of .dh-of-card--book {
+    cursor: default;
+}
+
+.dh-book-effect,
+.dh-of-book-effect {
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dh-book-effect:hover {
+    border-color: #f1c40f;
+    box-shadow: 0 0 0 1px #f1c40f;
+}
+
+.dh-of .dh-of-book-effect:hover {
+    border-color: var(--of-orange);
+    box-shadow: 0 0 0 2px rgba(227, 140, 62, 0.5);
+}
+
+/* Simplificado: o livro mostra os nomes dos feitiços como botões, embaixo do nome da carta */
+.dh-cards-simple .dh-book-tag {
+    display: none;
+}
+
+.dh-cards-simple .dh-domain-card--book {
+    flex-wrap: wrap;
+}
+
+.dh-cards-simple .dh-domain-card--book .dh-book-effects {
+    order: 3;
+    flex-basis: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.dh-cards-simple .dh-book-effect {
+    padding: 2px 8px;
+    border-left-width: 1px;
+}
+
+.dh-cards-simple .dh-book-effect .dh-card-image,
+.dh-cards-simple .dh-book-effect .dh-domain-desc {
+    display: none;
+}
+
+/* Oficial: um painel branco por efeito, com o nome numa etiqueta preta e o GIF numa faixa em cima */
+.dh-of-book-effects {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 8px;
+}
+
+.dh-of-book-effect {
+    position: relative;
+    background: #fff;
+    color: var(--of-ink);
+    border: 1px solid var(--of-gold);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+/* Com GIF, a etiqueta do nome fica no canto de baixo da imagem */
+.dh-of-book-effect-image {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: 72px;
+    background: var(--dh-card-image) center / cover no-repeat, var(--of-purple-deep);
+    border-bottom: 1px solid var(--of-gold);
+}
+
+.dh-of-book-effect-name {
+    display: inline-block;
+    max-width: calc(100% - 16px);
+    padding: 2px 12px 2px 8px;
+    background: #000;
+    color: #fff;
+    font-family: var(--of-heading);
+    font-size: 0.78em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.dh-of .dh-of-book-effect .dh-heritage-effect {
+    margin: 0;
+    padding: 6px 10px 8px;
+    color: var(--of-ink);
+    font-size: 0.88em;
+    line-height: 1.4;
+}
+
+.dh-of .dh-of-book-effect .dh-rule-highlight {
+    color: #000;
+}
+
 /* Regras em negrito no texto das cartas (gastar Esperança, marcar Fadiga, testes, dados...) */
 .dh-rule-highlight {
     color: #fff;
