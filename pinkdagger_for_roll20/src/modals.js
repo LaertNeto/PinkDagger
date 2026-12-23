@@ -703,6 +703,7 @@ function openEditItemModalForMacro(doc, rawName) {
             </div>
             ${getCardImageFieldHTML(item.image)}
             <div class="dh-modal-actions">
+                <button type="button" class="dh-modal-btn dh-modal-btn-delete" id="dh-edit-item-delete" title="Apagar o item da ficha">🗑️ Excluir</button>
                 <button type="button" class="dh-modal-btn dh-modal-btn-cancel" id="dh-edit-item-cancel">Cancelar</button>
                 <button type="button" class="dh-modal-btn dh-modal-btn-save" id="dh-edit-item-save">Salvar</button>
             </div>
@@ -713,6 +714,13 @@ function openEditItemModalForMacro(doc, rawName) {
 
     const closeModal = () => modalOverlay.remove();
     modalOverlay.querySelector('#dh-edit-item-cancel').addEventListener('click', closeModal);
+    modalOverlay.querySelector('#dh-edit-item-delete').addEventListener('click', async () => {
+        if (!confirm(`Excluir o item "${item.name}"? A macro ${rawName} será apagada da ficha.`)) return;
+        closeModal();
+        if (!(await deleteAbilityInRoll20(doc, rawName))) {
+            alert(`Não foi possível excluir o item "${item.name}". Apague a macro ${rawName} na aba Atributos e Habilidades.`);
+        }
+    });
     modalOverlay.querySelector('#dh-edit-item-save').addEventListener('click', () => {
         const newName = modalOverlay.querySelector('#dh-edit-item-name').value.trim() || item.name;
         const newImage = readCardImageField(modalOverlay);

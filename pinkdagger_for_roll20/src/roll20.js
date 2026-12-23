@@ -359,6 +359,34 @@ async function renameAbilityInRoll20(doc, oldName, newName) {
     return renamed;
 }
 
+// Apaga um macro na aba nativa, pelo botão de excluir do modo de edição. Retorna true se ele sumiu.
+async function deleteAbilityInRoll20(doc, abilName) {
+    const navTabs = doc.querySelector('.nav.nav-tabs');
+    const attrTabNav = navTabs?.querySelector('a[data-tab="attributesabilities"]');
+    const pinkDaggerNav = navTabs?.querySelector('a[data-tab="daggerheart"]');
+    if (!attrTabNav) return false;
+
+    attrTabNav.click();
+    await delay(150);
+
+    const abil = findAbilityElementByName(doc, abilName);
+    if (abil) {
+        abil.querySelector('.editabil')?.click();
+        await delay(150);
+
+        const deleteBtn = abil.querySelector('.deleteabil')
+            || Array.from(abil.querySelectorAll('button, a')).find(btn =>
+                /delete/i.test(btn.className) || /^\s*(delete|excluir|apagar)\b/i.test(btn.textContent || ''));
+        if (deleteBtn) deleteBtn.click();
+        await delay(250);
+    }
+
+    const deleted = !findAbilityElementByName(doc, abilName);
+    if (pinkDaggerNav) pinkDaggerNav.click();
+    populateDaggerheartData(doc);
+    return deleted;
+}
+
 async function createAttributeRowInRoll20(doc, attrName, value) {
     const addAttribBtn = doc.querySelector('.attributesabilities .addattrib') || doc.querySelector('.addattrib');
     if (!addAttribBtn) return;

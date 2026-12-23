@@ -4,6 +4,21 @@ Todas as mudanças relevantes do **PinkDagger for Roll20** ficam registradas aqu
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). As seções de cada versão são: **Novidades**, **Melhorias**, **Correções** e **Outros**.
 
+## [0.8.0] - não lançada
+
+### Novidades
+- **Patamares no Criar Personagem:** o personagem criado passo a passo já vem com três cartões em **Passando de Nível** (aba **Detalhes** da visualização Oficial): **Segundo Patamar** (níveis 2 a 4), **Terceiro Patamar** (5 a 7) e **Quarto Patamar** (8 a 10), com as opções do livro e todas as caixinhas desmarcadas. O Terceiro e o Quarto trazem também a subclasse aprimorada, o +1 de Proficiência e a Multiclasse, e lembram de remover as marcações dos atributos no nível 5 e no 8. Cada patamar tem as próprias caixinhas de atributo.
+- **Subir de Nível:** clicar num cartão de patamar em **Passando de Nível** (fora das caixinhas) abre um formulário em etapas, no estilo do Criar Personagem, que leva o personagem do nível atual ao próximo. **1. Novo Nível** (todo nível): mostra o nível e os limiares antes e depois (ex.: **1 → 2** e **5 / 10 → 6 / 11**) e pede a nova carta de domínio com o **+ Dom**. **2. Novo Patamar** (só nos níveis 2, 5 e 8): mostra a Proficiência subindo e pede a nova Experiência (+2). **3. Pega 2:** as opções do cartão do patamar aparecem com as caixinhas dele; as já marcadas em outros níveis ficam apagadas, e a escolha só fecha com duas opções (+1 Proficiência e Multiclasse gastam as duas). O resto da tela muda conforme a escolha: +1 em atributos mostra os atributos para escolher (os já marcados no patamar ficam bloqueados), +1 PV, PF, Evasão e Proficiência mostram o valor antes e depois, +1 em duas experiências mostra as experiências da ficha (inclusive a nova) para escolher, +1 carta de domínio traz outro **+ Dom**, Subclasse aprimorada traz o **+ Sub** e Multiclasse traz o **+ Cla**. Pegar Subclasse aprimorada corta a Multiclasse do patamar, e vice-versa. Em **Subir para o nível X**, a ficha recebe o nível, os limiares, a Proficiência, os atributos, PV, PF, Evasão e experiências novos, as cartas criadas, e as caixinhas usadas ficam marcadas no cartão do patamar. O formulário usa sempre o patamar do próximo nível, qualquer que seja o cartão clicado.
+- **Patamares em fichas antigas:** a seção **Passando de Nível** agora aparece em toda ficha de personagem, com o botão **+ Patamares** enquanto faltar algum dos três cartões. Clicar cria só os patamares que a ficha ainda não tem, iguais aos do Criar Personagem, e o botão some quando os três existem.
+
+### Melhorias
+- **Passando de Nível:** os cartões de nível agora ficam sempre em três colunas, lado a lado, com o texto um pouco menor para caber.
+- **Itens no Equipamento:** na visualização Oficial, os itens da aba **Equipamento** aparecem no mesmo formato da faixa **Em Mãos**: cada item é um chip com a miniatura da imagem, o nome e a quantidade `− 2 +`, mais a ⭐ e o ✏️. Passar o mouse mostra a carta inteira do item, e clicar manda o item para o chat.
+
+### Correções
+- **Criar personagem passo a passo:** a armadura agora começa cheia (ex.: **3/3**) em vez de vazia.
+- **Excluir item:** o editor do item (✏️) ganhou o botão **🗑️ Excluir**, que pede confirmação e apaga a macro `item_` da ficha.
+
 ## [0.7.0] - 2026-12-20
 
 ### Novidades

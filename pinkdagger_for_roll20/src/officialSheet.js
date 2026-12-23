@@ -329,24 +329,34 @@ function getOfficialEquipmentHTML(data) {
         ${getOfficialBarTitleHTML('Inventário', data.hasInventory ? '' : '<button class="dh-add-btn" id="dh-add-inv" title="Criar Campo de Inventário no Roll20">+</button>')}
         <textarea class="dh-inventory-textarea dh-of-inventory" id="dh-inv-text" ${data.hasInventory ? '' : 'disabled'} placeholder="${data.hasInventory ? 'Digite os itens do inventário aqui...' : 'Clique no botão + acima para criar o campo de inventário primeiro.'}">${escapeHtml(data.inventoryText)}</textarea>
         ${getOfficialBarTitleHTML('Itens', '<button class="dh-add-btn" id="dh-add-item" title="Adicionar Item">+</button>')}
-        <div class="dh-of-cards dh-of-items" id="dh-items-container">
-            ${(data.itemItems || []).length ? data.itemItems.map(getOfficialItemCardHTML).join('') : '<div class="dh-of-empty">Nenhum item cadastrado.</div>'}
+        <div class="dh-of-inhand-list dh-of-items" id="dh-items-container">
+            ${(data.itemItems || []).length ? data.itemItems.map(item => getOfficialItemChipHTML(item, true)).join('') : '<div class="dh-of-empty">Nenhum item cadastrado.</div>'}
         </div>
     `;
 }
 
-// Faixa "Em Mãos" no topo de Efeitos e Características: os itens marcados com ⭐, cada um num
-// chip com miniatura, nome e quantidade. Passar o mouse mostra a carta; clicar rola o item.
-function getOfficialInHandHTML(itemItems = []) {
-    const inHand = itemItems.filter(item => item.inHand);
-    if (inHand.length === 0) return '';
-    const chips = inHand.map(item => `
+// Item num chip com miniatura, nome e quantidade (Em Mãos e Equipamento). Passar o mouse mostra a
+// carta; clicar rola o item. No Equipamento (withActions) o chip também tem a ⭐ e o ✏️.
+function getOfficialItemChipHTML(item, withActions = false) {
+    const actions = withActions ? `
+        <button type="button" class="dh-item-star${item.inHand ? ' dh-item-star--on' : ''}" data-card-fullname="${escapeHtml(item.rawName)}" title="${item.inHand ? 'Tirar de Em Mãos' : 'Mostrar em Efeitos e Características (Em Mãos)'}">${item.inHand ? '★' : '☆'}</button>
+        <button type="button" class="dh-card-edit-btn dh-item-edit-btn" data-card-fullname="${escapeHtml(item.rawName)}" title="Editar Item">✏️</button>
+    ` : '';
+    return `
         <div class="dh-of-inhand-chip" data-card-fullname="${escapeHtml(item.rawName)}">
             <span class="dh-of-inhand-thumb"${item.image ? ` style="--dh-card-image: url('${escapeHtml(item.image)}')"` : ''}></span>
             <span class="dh-of-inhand-name">${escapeHtml(item.name)}</span>
             ${getItemQuantityHTML(item)}
+            ${actions}
         </div>
-    `).join('');
+    `;
+}
+
+// Faixa "Em Mãos" no topo de Efeitos e Características: os itens marcados com ⭐
+function getOfficialInHandHTML(itemItems = []) {
+    const inHand = itemItems.filter(item => item.inHand);
+    if (inHand.length === 0) return '';
+    const chips = inHand.map(item => getOfficialItemChipHTML(item)).join('');
     return `
         <div class="dh-of-inhand">
             ${getOfficialBarTitleHTML('Em Mãos')}

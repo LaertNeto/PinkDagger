@@ -340,13 +340,15 @@ function setupItemCards(doc, root, itemItems) {
         if (card) triggerRollForAbilityName(doc, card.getAttribute('data-card-fullname'));
     };
 
-    root.querySelector('#dh-items-container')?.addEventListener('click', onClick);
-
-    const inHandContainer = root.querySelector('#dh-inhand-container');
-    if (inHandContainer) {
-        inHandContainer.addEventListener('click', onClick);
-        // Passar o mouse num chip mostra a carta inteira do item (sem os botões)
-        attachCardTooltip(doc, inHandContainer, '.dh-of-inhand-chip', (chip) => {
+    // Na Oficial, os itens do Equipamento e de Em Mãos são chips; nas outras, cards
+    ['#dh-items-container', '#dh-inhand-container'].forEach(selector => {
+        const container = root.querySelector(selector);
+        if (!container) return;
+        container.addEventListener('click', onClick);
+        // Passar o mouse num chip mostra a carta inteira do item (sem os botões). Só nos chips:
+        // nos cards do Simplificado o tooltip já vem do applySimpleCardView
+        if (!container.querySelector('.dh-of-inhand-chip')) return;
+        attachCardTooltip(doc, container, '.dh-of-inhand-chip', (chip) => {
             const item = itemItems.find(i => i.rawName === chip.getAttribute('data-card-fullname'));
             if (!item) return '';
             const wrapper = doc.createElement('div');
@@ -355,7 +357,7 @@ function setupItemCards(doc, root, itemItems) {
             wrapper.querySelectorAll('.dh-card-edit-btn, .dh-card-counter-btn, .dh-item-star').forEach(btn => btn.remove());
             return wrapper.outerHTML;
         });
-    }
+    });
 }
 
 // −/+ dos contadores das cartas: muda o valor na hora e salva na macro do Roll20
@@ -1163,6 +1165,7 @@ function populateDaggerheartData(doc) {
     let domainCount = 0;
     let levelCardsHTML = '';
     let levelCount = 0;
+    const levelMacroNames = new Set();
     // Dados dos cards para a visualização Oficial, que monta os mesmos cards com outro layout
     const heritageItems = [];
     const classItems = [];
@@ -1280,6 +1283,7 @@ function populateDaggerheartData(doc) {
                 `;
             } else if (lowerName.startsWith('lvl_')) {
                 levelCount++;
+                levelMacroNames.add(lowerName);
                 const fallbackName = rawName.substring(4).trim();
                 const macroTextarea = abil.querySelector('textarea, input[name*="action"]');
                 const macroContent = macroTextarea ? macroTextarea.value : '';
@@ -1307,7 +1311,7 @@ function populateDaggerheartData(doc) {
                 });
 
                 levelCardsHTML += `
-                    <div class="dh-level-card" data-abil-idx="${abilIdx}" data-card-fullname="${rawName}">
+                    <div class="dh-level-card" title="Clique para subir de nível" data-abil-idx="${abilIdx}" data-card-fullname="${rawName}">
                         <div class="dh-level-title">${levelTitle}</div>
                         ${blocksHTML || '<div class="dh-level-block">Sem dados.</div>'}
                     </div>
@@ -1529,10 +1533,15 @@ function populateDaggerheartData(doc) {
         </div>
     `;
 
-    let finalLevelHTML = '';
-    if (levelCount > 0) {
-        finalLevelHTML = `<div class="dh-section-title"><span>Passando de Nível</span></div><div class="dh-level-grid" id="dh-level-container">${levelCardsHTML}</div>`;
-    }
+    // Fichas criadas antes dos patamares (ou sem o assistente) ganham um botão para criar os que faltam
+    const missingLevelTiers = getMissingLevelTiers(levelMacroNames);
+    const addTiersBtnHTML = missingLevelTiers.length
+        ? `<button class="dh-add-btn dh-add-btn--labeled" id="dh-add-level-tiers" title="Criar ${missingLevelTiers.map(tier => tier.name).join(', ')}"><span class="dh-add-btn-plus">+</span><span class="dh-add-btn-label">Patamares</span></button>`
+        : '';
+    const finalLevelHTML = `<div class="dh-section-title"><span>Passando de Nível</span>${addTiersBtnHTML}</div>`
+        + (levelCount > 0
+            ? `<div class="dh-level-grid" id="dh-level-container">${levelCardsHTML}</div>`
+            : '<div class="dh-level-empty">Clique em <strong>+ Patamares</strong> para criar os cartões do Segundo, Terceiro e Quarto Patamar.</div>');
 
     if (validAbilitiesCount === 0) {
         generalAbilitiesHTML += '<li style="color: #718096; padding: 5px;">Nenhum outro macro cadastrado.</li>';
@@ -1837,6 +1846,10 @@ function populateDaggerheartData(doc) {
 
     setupItemCards(doc, root, itemItems);
     root.querySelector('#dh-add-item')?.addEventListener('click', () => addNewMacroToRoll20(doc, 'item', 'Nome do novo Item:'));
+    root.querySelector('#dh-add-level-tiers')?.addEventListener('click', (e) => {
+        e.currentTarget.disabled = true;
+        addMissingLevelTiersToRoll20(doc, missingLevelTiers);
+    });
 
     setupCardCounters(doc, root);
 
@@ -1854,6 +1867,14 @@ function populateDaggerheartData(doc) {
 
     const levelContainer = root.querySelector('#dh-level-container');
     if (levelContainer) {
+        // Clicar no cartão (fora das caixinhas) abre o Subir de Nível
+        levelContainer.querySelectorAll('.dh-level-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('input, label, button, a')) return;
+                openLevelUpModal(doc);
+            });
+        });
+
         levelContainer.querySelectorAll('.dh-level-checkbox').forEach(cb => {
             cb.addEventListener('change', (e) => {
                 // Busca a macro novamente: o Roll20 recria a linha ao salvar e a referência antiga fica solta

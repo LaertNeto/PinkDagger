@@ -753,6 +753,19 @@ body.dh-docked .dh-container {
     transform: scale(1.03);
 }
 
+/* Excluir fica à esquerda, longe do Salvar */
+.dh-modal-btn-delete {
+    margin-right: auto;
+    background: transparent;
+    color: #fc8181;
+    border: 1px solid #c53030;
+}
+
+.dh-modal-btn-delete:hover {
+    background: #c53030;
+    color: #fff;
+}
+
 
 
 /* Botão de adicionar atributo ausente */
@@ -1222,10 +1235,18 @@ body.dh-docked .dh-container {
 }
 
 /* Seção Passando de Nível (lvl_) */
+/* Três colunas fixas: os patamares 2, 3 e 4 ficam sempre lado a lado */
 .dh-level-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.dh-level-empty {
+    font-size: 0.85em;
+    color: #718096;
+    padding: 5px;
     margin-bottom: 15px;
 }
 
@@ -1234,16 +1255,27 @@ body.dh-docked .dh-container {
     border: 1px solid #3c485e;
     border-top: 3px solid #f1c40f;
     border-radius: 6px;
-    padding: 12px 14px;
+    padding: 10px 10px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
     box-shadow: 0 3px 6px rgba(0,0,0,0.5);
-    cursor: default;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.dh-level-card:hover {
+    background: #232a38;
+    border-color: #f1c40f;
+}
+
+.dh-of-paper .dh-level-card:hover {
+    background: #fff8ea;
 }
 
 .dh-level-title {
-    font-size: 1.05em;
+    font-size: 0.95em;
     font-weight: bold;
     color: #f1c40f;
     text-transform: uppercase;
@@ -1253,7 +1285,7 @@ body.dh-docked .dh-container {
 }
 
 .dh-level-block {
-    font-size: 0.82em;
+    font-size: 0.75em;
     color: #cbd5e0;
     line-height: 1.4;
 }
@@ -1272,9 +1304,8 @@ body.dh-docked .dh-container {
 
 .dh-level-checkbox {
     accent-color: #f1c40f;
-    margin-right: 6px;
+    margin: 0 3px 0 0;
     cursor: pointer;
-    transform: scale(1.1);
     vertical-align: middle;
 }
 
@@ -3860,6 +3891,10 @@ body.dh-docked .dh-container {
     margin-top: 8px;
 }
 
+.dh-of-items .dh-of-empty {
+    width: 100%;
+}
+
 /* ⭐ do item no Equipamento (Oficial): marca o item como Em Mãos */
 .dh-item-star {
     flex-shrink: 0;
@@ -3950,6 +3985,25 @@ body.dh-docked .dh-container {
 
 .dh-of-inhand-chip .dh-card-counter-val {
     min-width: 22px;
+}
+
+/* ⭐ e ✏️ dentro do chip, no Equipamento */
+.dh-of-inhand-chip .dh-item-star,
+.dh-of .dh-of-inhand-chip .dh-card-edit-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+    background: rgba(0, 0, 0, 0.35);
+    border-color: rgba(243, 194, 103, 0.5);
+}
+
+.dh-of-inhand-chip .dh-item-star {
+    margin-left: -2px;
+}
+
+.dh-of-inhand-chip .dh-item-star--on {
+    background: var(--of-gold);
+    border-color: var(--of-gold);
 }
 
 /* Carta do item que aparece ao passar o mouse num chip */
@@ -4586,4 +4640,191 @@ body.dh-docked .dh-container {
 
 .dh-cw-domains-edit:hover {
     background: rgba(232, 93, 158, 0.15);
+}
+
+/* Subir de Nível (levelUp.js): mesmo modal do Criar Personagem */
+.dh-lu-diffs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dh-lu-diff {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    background: #12141c;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+}
+
+.dh-lu-diff-label {
+    color: #e2e8f0;
+    font-weight: bold;
+    font-size: 0.9em;
+}
+
+.dh-lu-diff-values {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: bold;
+}
+
+.dh-lu-from {
+    color: #718096;
+}
+
+.dh-lu-arrow {
+    color: #E85D9E;
+}
+
+.dh-lu-to {
+    color: #f1c40f;
+}
+
+.dh-lu-budget {
+    color: #f1c40f;
+}
+
+.dh-lu-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dh-lu-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    background: #12141c;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+    color: #cbd5e0;
+    font-size: 0.85em;
+}
+
+.dh-lu-option--on {
+    border-color: #E85D9E;
+    color: #f1c40f;
+}
+
+.dh-lu-option--off {
+    opacity: 0.45;
+}
+
+.dh-lu-option-label small {
+    color: #718096;
+}
+
+.dh-lu-boxes {
+    display: flex;
+    gap: 3px;
+    min-width: 66px;
+}
+
+.dh-lu-box {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background: #171a23;
+    border: 1px solid #718096;
+    border-radius: 3px;
+    color: #12141c;
+    font-family: inherit;
+    font-size: 0.8em;
+    font-weight: bold;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.dh-lu-box--wide {
+    width: 43px;
+    border-width: 2px;
+}
+
+.dh-lu-box:hover:not(:disabled) {
+    border-color: #E85D9E;
+}
+
+.dh-lu-box:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.dh-lu-box--on {
+    background: #E85D9E;
+    border-color: #E85D9E;
+}
+
+.dh-lu-box--used {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: #3c4252;
+    border-color: #3c4252;
+    color: #718096;
+    cursor: default;
+}
+
+.dh-lu-traits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.dh-lu-trait {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 7px 4px;
+    background: #12141c;
+    border: 1px solid #3c4252;
+    border-radius: 6px;
+    color: #cbd5e0;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.dh-lu-trait:hover:not(:disabled) {
+    border-color: #E85D9E;
+}
+
+.dh-lu-trait:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.dh-lu-trait--on {
+    border-color: #E85D9E;
+    background: rgba(232, 93, 158, 0.12);
+}
+
+.dh-lu-trait-name {
+    font-size: 0.72em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.dh-lu-trait-val {
+    font-size: 0.9em;
+}
+
+.dh-lu-trait-val strong {
+    color: #f1c40f;
+}
+
+.dh-lu-trait small {
+    color: #718096;
+    font-size: 0.65em;
+}
+
+.dh-lu-exps .dh-cw-choice-option strong {
+    color: #f1c40f;
 }

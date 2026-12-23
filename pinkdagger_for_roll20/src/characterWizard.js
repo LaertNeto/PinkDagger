@@ -115,6 +115,56 @@ function getWizardFinalNumbers(state) {
     };
 }
 
+// Patamares do livro: cada um vira uma macro lvl_ com caixinhas ( ) para marcar ao subir de nível
+const WIZARD_LEVEL_TIERS = [
+    { name: 'Segundo Patamar', first: 2, last: 4, clearsTraits: false, maxCardLevel: 4, advanced: false },
+    { name: 'Terceiro Patamar', first: 5, last: 7, clearsTraits: true, maxCardLevel: 7, advanced: true },
+    { name: 'Quarto Patamar', first: 8, last: 10, clearsTraits: true, maxCardLevel: null, advanced: true }
+];
+
+function buildLevelTierMacro(tier) {
+    const firstLevel = ['+1 Proficiência', 'Nova Experiência +2'];
+    if (tier.clearsTraits) firstLevel.push('Remova as marcações dos atributos');
+    const options = [
+        '( )( )( ) +1 em dois atributos',
+        '( )( ) +1 PV',
+        '( )( ) +1 PF',
+        '( ) +1 em duas experiências',
+        `( ) +1 carta de domínio${tier.maxCardLevel ? ` (nível máx.: ${tier.maxCardLevel})` : ''}`,
+        '( ) +1 evasão'
+    ];
+    if (tier.advanced) {
+        options.push(
+            '( ) Subclasse aprimorada (corta a multiclasse)',
+            '( )( ) +1 Proficiência (gasta as 2)',
+            '( )( ) Multiclasse (gasta as 2; corta a subclasse aprimorada)'
+        );
+    }
+    const traits = WIZARD_TRAITS.map(name => `( ) ${name.toUpperCase()}`);
+    return `&{template:default} {{name=${tier.name}\n}}`
+        + ` {{Nível ${tier.first}=${firstLevel.join('\n')}\n}}`
+        + ` {{Nível ${tier.first}~${tier.last}=+1 limiares de dano\n+1 carta de domínio\n}}`
+        + ` {{Pega 2=${options.join('\n')}\n}}`
+        + ` {{Atributo=${traits.join('\n')}\n}}`;
+}
+
+// Patamares que a ficha ainda não tem (pelo nome da macro, ex.: lvl_terceiro patamar)
+function getMissingLevelTiers(existingLevelNames) {
+    return WIZARD_LEVEL_TIERS.filter(tier => !existingLevelNames.has(`lvl_${tier.name}`.toLowerCase()));
+}
+
+// Botão "+ Patamares" da ficha: cria só os que faltam, pelo mesmo caminho da criação do personagem
+async function addMissingLevelTiersToRoll20(doc, tiers) {
+    if (!tiers.length) return;
+    const macros = tiers.map(tier => ({ name: `lvl_${tier.name}`, action: buildLevelTierMacro(tier) }));
+    try {
+        await importCharacterToRoll20(doc, { name: '', attributes: [], macros });
+    } catch (err) {
+        console.error('Erro ao criar os patamares:', err);
+        populateDaggerheartData(doc);
+    }
+}
+
 // Monta os atributos e macros a partir do formulário, no mesmo formato de buildCharacterFromPdfFields
 function buildCharacterFromWizard(state) {
     const attributes = [];
@@ -134,7 +184,9 @@ function buildCharacterFromWizard(state) {
     const hpMax = Math.max(wizardInt(state.hp, 6), 1);
     addAttr('Vida', hpMax, hpMax);
     addAttr('Fadiga', 0, Math.max(wizardInt(state.stressMax, 6), 1));
-    addAttr('Armadura', 0, Math.max(wizardInt(state.armor.score), 0));
+    // A armadura começa cheia (ex.: 3/3)
+    const armorScore = Math.max(wizardInt(state.armor.score), 0);
+    addAttr('Armadura', armorScore, armorScore);
     addAttr('Esperança', 2, 6);
     if (final.minor !== null) addAttr('Limiar-Menor', final.minor);
     if (final.major !== null) addAttr('Limiar-Maior', final.major);
@@ -185,6 +237,9 @@ function buildCharacterFromWizard(state) {
         if (feature) inventoryLines.push(feature);
     }
     macros.push({ name: 'inventario', action: inventoryLines.join('\n') });
+
+    // Cartões de Passando de Nível (lvl_), um por patamar, todos desmarcados
+    WIZARD_LEVEL_TIERS.forEach(tier => macros.push({ name: `lvl_${tier.name}`, action: buildLevelTierMacro(tier) }));
 
     // Macros de rolagem dos atributos (as mesmas que a ficha cria no primeiro clique)
     WIZARD_TRAITS.forEach(name => macros.push({ name: name.toLowerCase(), action: `#Atributo-${name}` }));
@@ -276,6 +331,138 @@ function restoreWizardState(saved) {
     return state;
 }
 
+// --- Cartas com o mesmo visual da ficha (sheet.js), usadas no Criar Personagem e no Subir de Nível ---
+const wizardAddButton = (slotKey) => {
+    const slot = WIZARD_CARD_SLOTS[slotKey];
+    return `<button type="button" class="dh-add-btn dh-add-btn--labeled" data-act="add-card" data-type="${slotKey}" title="Adicionar ${slot.title}"><span class="dh-add-btn-plus">+</span><span class="dh-add-btn-label">${slot.label}</span></button>`;
+};
+
+const wizardCardButtons = (slotKey, idx, title) => `
+    <div style="display: flex; gap: 4px;">
+        <button type="button" class="dh-card-edit-btn" data-act="edit-card" data-type="${slotKey}" data-idx="${idx}" title="Editar ${title}">✏️</button>
+        <button type="button" class="dh-card-edit-btn" data-act="remove-card" data-type="${slotKey}" data-idx="${idx}" title="Remover ${title}">🗑️</button>
+    </div>`;
+
+// Contadores aparecem só como texto: ainda não há o que marcar antes de o personagem existir
+const wizardCountersText = (macro) => {
+    const counters = getCardCounters(macro);
+    return counters.length
+        ? `<div class="dh-cw-card-counters">${counters.map(c => `${escapeHtml(c.name)} ${c.current}/${c.max}`).join(' · ')}</div>`
+        : '';
+};
+
+const renderWizardGeneralCard = (slotKey, macro, idx) => {
+    const slot = WIZARD_CARD_SLOTS[slotKey];
+    const fields = extractMacroFields(macro);
+    const image = getCardImageUrl(macro);
+    const counters = getCardCounters(macro);
+    let effectsHTML = '';
+    Object.keys(fields).forEach(key => {
+        const text = stripCardImageLinks(fields[key]);
+        if (key === 'name' || !text || parseCardCounter(fields[key])) return;
+        if (key === '__raw_desc__') {
+            effectsHTML += `<div class="dh-heritage-effect">${formatCardText(text)}</div>`;
+        } else {
+            effectsHTML += `<div class="dh-heritage-effect"><span class="dh-heritage-effect-name">${escapeHtml(key.charAt(0).toUpperCase() + key.slice(1))}:</span>${formatCardText(text)}</div>`;
+        }
+    });
+    return `
+        <div class="dh-heritage-card">
+            <div class="dh-card-header">
+                <div class="dh-heritage-tag">${slot.tag}</div>
+                ${wizardCardButtons(slotKey, idx, slot.title)}
+            </div>
+            <div class="dh-heritage-title">${escapeHtml(getWizardCardName(macro))}</div>
+            ${getCardImageHTML(image)}
+            ${effectsHTML || (counters.length || image ? '' : '<div class="dh-heritage-effect">Sem efeitos informados.</div>')}
+            ${wizardCountersText(macro)}
+        </div>`;
+};
+
+// Os dados da arma lidos da macro, do mesmo jeito que o ✏️ da ficha lê
+const readWizardWeapon = (macro) => {
+    const fields = extractMacroFields(macro);
+    const traitMatch = macro.match(/#Atributo-([^\s{]+)/i);
+    return {
+        macro,
+        title: getWizardCardName(macro),
+        trait: traitMatch ? traitMatch[1].trim() : 'Agilidade',
+        range: getWeaponRange(fields),
+        damageRaw: fields['dano'] || fields['damage'] || '',
+        desc: fields['desc'] || fields['descrição'] || fields['descricao'] || ''
+    };
+};
+
+const renderWizardWeaponCard = (slotKey, macro, idx) => {
+    const weapon = readWizardWeapon(macro);
+    return `
+        <div class="dh-weapon-card">
+            <div class="dh-weapon-header">
+                <div class="dh-weapon-tags">
+                    <span class="dh-weapon-trait-tag">${escapeHtml(weapon.trait)}</span>
+                    ${weapon.range ? `<span class="dh-weapon-trait-tag dh-weapon-range-tag">${escapeHtml(weapon.range)}</span>` : ''}
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <span class="dh-weapon-damage-tag">${escapeHtml(formatDamageFormula(weapon.damageRaw, '1'))}</span>
+                    ${wizardCardButtons(slotKey, idx, 'Arma')}
+                </div>
+            </div>
+            <div class="dh-weapon-title">${escapeHtml(weapon.title)}</div>
+            ${weapon.desc ? `<div class="dh-weapon-desc">${formatCardText(weapon.desc)}</div>` : ''}
+        </div>`;
+};
+
+// Os dados da carta de domínio lidos da macro, do mesmo jeito que a ficha lê
+const readWizardDomainCard = (macro) => {
+    const card = parseDomainCardMacro(macro);
+    return { ...card, name: getWizardCardName(macro), nivel: card.nivel || '1', custo: card.custo || '0' };
+};
+
+const renderWizardDomainCard = (slotKey, macro, idx) => {
+    const card = readWizardDomainCard(macro);
+    const desc = formatCardText(card.desc) || (card.image ? '' : 'Sem descrição.');
+    return `
+        <div class="dh-domain-card${card.isBook ? ' dh-domain-card--book' : ''}">
+            <div class="dh-domain-header">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span>Nível: ${escapeHtml(card.nivel)}</span>
+                    <span>Custo: ${escapeHtml(card.custo)}</span>
+                    ${card.isBook ? '<span class="dh-book-tag">📖 Livro</span>' : ''}
+                </div>
+                ${wizardCardButtons(slotKey, idx, 'Carta de Domínio')}
+            </div>
+            <div class="dh-domain-name">${escapeHtml(card.name)}</div>
+            ${card.isBook ? getDomainBookEffectsHTML(card.effects) : `
+                ${getCardImageHTML(card.image)}
+                ${desc ? `<div class="dh-domain-desc">${desc}</div>` : ''}
+            `}
+            ${wizardCountersText(macro)}
+        </div>`;
+};
+
+const WIZARD_CARD_RENDERERS = { card: renderWizardGeneralCard, weapon: renderWizardWeaponCard, domain: renderWizardDomainCard };
+
+function renderWizardCard(slotKey, macro, idx) {
+    return WIZARD_CARD_RENDERERS[WIZARD_CARD_SLOTS[slotKey].editor](slotKey, macro, idx);
+}
+
+// "+" das cartas: mesma pergunta e mesmo modelo do "+" da ficha (addNewMacroToRoll20). Devolve a macro ou null.
+function createWizardCardMacro(slotKey) {
+    const slot = WIZARD_CARD_SLOTS[slotKey];
+    const cardName = cleanPdfMacroKey(prompt(slot.prompt) || '');
+    if (!cardName) return null;
+    return MACRO_TEMPLATES[slot.prefix].replace(/\{\{name=[^\n}]*/, () => `{{name=${cardName}`);
+}
+
+// ✏️ das cartas: abre o editor original daquele tipo, que devolve a macro nova em onSave em vez de gravar no Roll20
+function editWizardCardMacro(doc, slotKey, macro, onSave) {
+    const slot = WIZARD_CARD_SLOTS[slotKey];
+    const rawName = `${slot.prefix}_${getWizardCardName(macro)}`;
+    if (slot.editor === 'weapon') openEditWeaponModal(doc, -1, rawName, readWizardWeapon(macro), onSave);
+    else if (slot.editor === 'domain') openEditDomainModal(doc, -1, rawName, readWizardDomainCard(macro), onSave);
+    else openGeneralCardEditorForMacro(doc, -1, rawName, slot.tag, macro, onSave);
+}
+
 function openCharacterWizardModal(doc) {
     doc.getElementById('dh-char-wizard-modal')?.remove();
 
@@ -339,130 +526,20 @@ function openCharacterWizardModal(doc) {
         </div>`;
     };
 
-    const addButton = (slotKey) => {
-        const slot = WIZARD_CARD_SLOTS[slotKey];
-        return `<button type="button" class="dh-add-btn dh-add-btn--labeled" data-act="add-card" data-type="${slotKey}" title="Adicionar ${slot.title}"><span class="dh-add-btn-plus">+</span><span class="dh-add-btn-label">${slot.label}</span></button>`;
-    };
-
-    const cardButtons = (slotKey, idx, title) => `
-        <div style="display: flex; gap: 4px;">
-            <button type="button" class="dh-card-edit-btn" data-act="edit-card" data-type="${slotKey}" data-idx="${idx}" title="Editar ${title}">✏️</button>
-            <button type="button" class="dh-card-edit-btn" data-act="remove-card" data-type="${slotKey}" data-idx="${idx}" title="Remover ${title}">🗑️</button>
-        </div>`;
-
-    // Contadores aparecem só como texto: ainda não há o que marcar antes de o personagem existir
-    const countersText = (macro) => {
-        const counters = getCardCounters(macro);
-        return counters.length
-            ? `<div class="dh-cw-card-counters">${counters.map(c => `${escapeHtml(c.name)} ${c.current}/${c.max}`).join(' · ')}</div>`
-            : '';
-    };
-
-    // --- Cards com o mesmo visual da ficha (sheet.js) ---
-    const renderGeneralCard = (slotKey, macro, idx) => {
-        const slot = WIZARD_CARD_SLOTS[slotKey];
-        const fields = extractMacroFields(macro);
-        const image = getCardImageUrl(macro);
-        const counters = getCardCounters(macro);
-        let effectsHTML = '';
-        Object.keys(fields).forEach(key => {
-            const text = stripCardImageLinks(fields[key]);
-            if (key === 'name' || !text || parseCardCounter(fields[key])) return;
-            if (key === '__raw_desc__') {
-                effectsHTML += `<div class="dh-heritage-effect">${formatCardText(text)}</div>`;
-            } else {
-                effectsHTML += `<div class="dh-heritage-effect"><span class="dh-heritage-effect-name">${escapeHtml(key.charAt(0).toUpperCase() + key.slice(1))}:</span>${formatCardText(text)}</div>`;
-            }
-        });
-        return `
-            <div class="dh-heritage-card">
-                <div class="dh-card-header">
-                    <div class="dh-heritage-tag">${slot.tag}</div>
-                    ${cardButtons(slotKey, idx, slot.title)}
-                </div>
-                <div class="dh-heritage-title">${escapeHtml(getWizardCardName(macro))}</div>
-                ${getCardImageHTML(image)}
-                ${effectsHTML || (counters.length || image ? '' : '<div class="dh-heritage-effect">Sem efeitos informados.</div>')}
-                ${countersText(macro)}
-            </div>`;
-    };
-
-    // Os dados da arma lidos da macro, do mesmo jeito que o ✏️ da ficha lê
-    const readWeapon = (macro) => {
-        const fields = extractMacroFields(macro);
-        const traitMatch = macro.match(/#Atributo-([^\s{]+)/i);
-        return {
-            macro,
-            title: getWizardCardName(macro),
-            trait: traitMatch ? traitMatch[1].trim() : 'Agilidade',
-            range: getWeaponRange(fields),
-            damageRaw: fields['dano'] || fields['damage'] || '',
-            desc: fields['desc'] || fields['descrição'] || fields['descricao'] || ''
-        };
-    };
-
-    const renderWeaponCard = (slotKey, macro, idx) => {
-        const weapon = readWeapon(macro);
-        return `
-            <div class="dh-weapon-card">
-                <div class="dh-weapon-header">
-                    <div class="dh-weapon-tags">
-                        <span class="dh-weapon-trait-tag">${escapeHtml(weapon.trait)}</span>
-                        ${weapon.range ? `<span class="dh-weapon-trait-tag dh-weapon-range-tag">${escapeHtml(weapon.range)}</span>` : ''}
-                    </div>
-                    <div style="display: flex; gap: 6px; align-items: center;">
-                        <span class="dh-weapon-damage-tag">${escapeHtml(formatDamageFormula(weapon.damageRaw, '1'))}</span>
-                        ${cardButtons(slotKey, idx, 'Arma')}
-                    </div>
-                </div>
-                <div class="dh-weapon-title">${escapeHtml(weapon.title)}</div>
-                ${weapon.desc ? `<div class="dh-weapon-desc">${formatCardText(weapon.desc)}</div>` : ''}
-            </div>`;
-    };
-
-    // Os dados da carta de domínio lidos da macro, do mesmo jeito que a ficha lê
-    const readDomainCard = (macro) => {
-        const card = parseDomainCardMacro(macro);
-        return { ...card, name: getWizardCardName(macro), nivel: card.nivel || '1', custo: card.custo || '0' };
-    };
-
-    const renderDomainCard = (slotKey, macro, idx) => {
-        const card = readDomainCard(macro);
-        const desc = formatCardText(card.desc) || (card.image ? '' : 'Sem descrição.');
-        return `
-            <div class="dh-domain-card${card.isBook ? ' dh-domain-card--book' : ''}">
-                <div class="dh-domain-header">
-                    <div style="display: flex; gap: 8px; align-items: center;">
-                        <span>Nível: ${escapeHtml(card.nivel)}</span>
-                        <span>Custo: ${escapeHtml(card.custo)}</span>
-                        ${card.isBook ? '<span class="dh-book-tag">📖 Livro</span>' : ''}
-                    </div>
-                    ${cardButtons(slotKey, idx, 'Carta de Domínio')}
-                </div>
-                <div class="dh-domain-name">${escapeHtml(card.name)}</div>
-                ${card.isBook ? getDomainBookEffectsHTML(card.effects) : `
-                    ${getCardImageHTML(card.image)}
-                    ${desc ? `<div class="dh-domain-desc">${desc}</div>` : ''}
-                `}
-                ${countersText(macro)}
-            </div>`;
-    };
-
-    const CARD_RENDERERS = { card: renderGeneralCard, weapon: renderWeaponCard, domain: renderDomainCard };
-    const renderCardOf = (slotKey, idx) => CARD_RENDERERS[WIZARD_CARD_SLOTS[slotKey].editor](slotKey, state.cards[slotKey][idx], idx);
+    const renderCardOf = (slotKey, idx) => renderWizardCard(slotKey, state.cards[slotKey][idx], idx);
 
     // Lista de cartas: título, as cartas e o "+" embaixo (some quando chega no máximo)
     const renderCardList = (slotKey, heading, big = false) => `
         <div class="dh-cw-section">
             ${big ? `<div class="dh-cw-section-head"><span>${heading}</span></div>` : `<div class="dh-cw-subhead">${heading}</div>`}
             ${state.cards[slotKey].map((_, i) => renderCardOf(slotKey, i)).join('')}
-            ${state.cards[slotKey].length < WIZARD_CARD_SLOTS[slotKey].max ? addButton(slotKey) : ''}
+            ${state.cards[slotKey].length < WIZARD_CARD_SLOTS[slotKey].max ? wizardAddButton(slotKey) : ''}
         </div>`;
 
     // Espaço com título: a carta, ou o "+" enquanto estiver vazio
     const renderCardSlot = (slotKey, idx, label) => (state.cards[slotKey][idx]
         ? renderCardOf(slotKey, idx)
-        : `<div class="dh-cw-slot"><span>${label}</span>${addButton(slotKey)}</div>`);
+        : `<div class="dh-cw-slot"><span>${label}</span>${wizardAddButton(slotKey)}</div>`);
 
     // Os domínios escritos no passo 1, como no topo da ficha ("Domínios: Arcano & Sabedoria")
     const renderDomainNames = () => {
@@ -671,28 +748,19 @@ function openCharacterWizardModal(doc) {
         const slot = WIZARD_CARD_SLOTS[slotKey];
         const list = state.cards[slotKey];
         if (list.length >= slot.max) return;
-        // Mesma pergunta e mesmo modelo do "+" da ficha (addNewMacroToRoll20)
-        const cardName = cleanPdfMacroKey(prompt(slot.prompt) || '');
-        if (!cardName) return;
-        let macro = MACRO_TEMPLATES[slot.prefix].replace(/\{\{name=[^\n}]*/, () => `{{name=${cardName}`);
+        let macro = createWizardCardMacro(slotKey);
+        if (!macro) return;
         if (slotKey === 'sub') macro = setWizardSpellcastField(macro, state.spellcast);
         list.push(macro);
         render();
     };
 
     const editCard = (slotKey, idx) => {
-        const slot = WIZARD_CARD_SLOTS[slotKey];
-        const macro = state.cards[slotKey][idx];
-        const rawName = `${slot.prefix}_${getWizardCardName(macro)}`;
-        // O editor devolve a macro nova para o formulário, em vez de gravar no Roll20
-        const onSave = (newMacro) => {
+        editWizardCardMacro(doc, slotKey, state.cards[slotKey][idx], (newMacro) => {
             state.cards[slotKey][idx] = newMacro;
             if (slotKey === 'sub') state.spellcast = getWizardSpellcastFromMacro(newMacro);
             render();
-        };
-        if (slot.editor === 'weapon') openEditWeaponModal(doc, -1, rawName, readWeapon(macro), onSave);
-        else if (slot.editor === 'domain') openEditDomainModal(doc, -1, rawName, readDomainCard(macro), onSave);
-        else openGeneralCardEditorForMacro(doc, -1, rawName, slot.tag, macro, onSave);
+        });
     };
 
     // --- Eventos ---
