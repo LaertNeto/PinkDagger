@@ -445,6 +445,61 @@ function formatDamageFormula(damageText, profVal) {
     return clean || '-';
 }
 
+// Separa o campo dano da macro em fórmula (sem [[ ]]) e tipo de dano ("[[ 1d6+2 ]] fis")
+function splitWeaponDamageField(damageText) {
+    const text = (damageText || '').trim();
+    const single = text.match(/^\[\[([^\[\]]*)\]\]\s*([^\[\]]*)$/);
+    if (single) return { formula: single[1].trim(), type: single[2].trim() };
+    return { formula: text.replace(/\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim(), type: '' };
+}
+
+// Junta fórmula e tipo no campo dano da macro, sempre com a rolagem entre [[ ]]
+function joinWeaponDamageField(formula, type) {
+    const cleanFormula = (formula || '').replace(/\[\[|\]\]/g, '').trim();
+    const cleanType = (type || '').replace(/[{}\[\]]/g, '').trim();
+    if (!cleanFormula) return cleanType;
+    return `[[ ${cleanFormula} ]]${cleanType ? ` ${cleanType}` : ''}`;
+}
+
+// Campo de texto com um botão que abre todas as opções, sem filtrar pelo texto digitado
+function getComboInputHTML(id, value, options, placeholder = '') {
+    return `
+        <div class="dh-combo">
+            <input type="text" class="dh-modal-input" id="${id}" value="${escapeHtml(value || '')}" placeholder="${escapeHtml(placeholder)}" autocomplete="off">
+            <button type="button" class="dh-combo-toggle" data-combo-for="${id}" title="Ver opções">▾</button>
+            <div class="dh-combo-menu" data-combo-menu="${id}" hidden>
+                ${options.map(opt => `<div class="dh-combo-option" data-value="${escapeHtml(opt)}">${escapeHtml(opt)}</div>`).join('')}
+            </div>
+        </div>`;
+}
+
+function setupComboInputs(doc, root) {
+    root.querySelectorAll('.dh-combo').forEach(combo => {
+        const input = combo.querySelector('input');
+        const menu = combo.querySelector('.dh-combo-menu');
+        const toggle = combo.querySelector('.dh-combo-toggle');
+        const close = () => { menu.hidden = true; };
+        toggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            menu.hidden = !menu.hidden;
+        });
+        menu.addEventListener('mousedown', (e) => e.preventDefault());
+        menu.querySelectorAll('.dh-combo-option').forEach(opt => {
+            opt.addEventListener('click', () => {
+                input.value = opt.dataset.value;
+                close();
+                input.focus();
+            });
+        });
+        root.addEventListener('click', (e) => {
+            if (!combo.contains(e.target)) close();
+        });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); close(); }
+        });
+    });
+}
+
 function resolveMacroVariables(text, attrMap = {}) {
     if (!text) return '';
     let result = text;

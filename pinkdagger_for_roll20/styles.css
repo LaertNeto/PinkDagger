@@ -669,9 +669,14 @@ body.dh-docked .dh-container {
     color: #cbd5e0;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+    /* O Roll20 dá margem e altura de linha grandes a label; aqui o espaço vem só do gap */
+    margin: 0;
+    padding: 0;
+    line-height: 1.2;
 }
 
 .dh-modal-input, .dh-modal-select, .dh-modal-textarea {
+    margin: 0;
     background: #12141c;
     border: 1px solid #3c4252;
     border-radius: 4px;
@@ -686,6 +691,79 @@ body.dh-docked .dh-container {
 
 .dh-modal-input:focus, .dh-modal-select:focus, .dh-modal-textarea:focus {
     border-color: #E85D9E;
+}
+
+.dh-modal-row {
+    display: flex;
+    gap: 10px;
+}
+
+.dh-modal-field-grow {
+    flex: 1;
+    min-width: 0;
+}
+
+.dh-modal-field-type {
+    width: 110px;
+    flex-shrink: 0;
+}
+
+/* Campo de texto com lista de sugestões que não filtra pelo texto */
+.dh-combo {
+    position: relative;
+    display: flex;
+}
+
+.dh-combo .dh-modal-input {
+    padding-right: 28px;
+}
+
+.dh-combo-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 26px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #cbd5e0;
+    cursor: pointer;
+    font-size: 0.85em;
+}
+
+.dh-combo-toggle:hover {
+    color: #E85D9E;
+}
+
+.dh-combo-menu {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    right: 0;
+    z-index: 10;
+    background: #12141c;
+    border: 1px solid #3c4252;
+    border-radius: 4px;
+    max-height: 180px;
+    overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.dh-combo-menu[hidden] {
+    display: none;
+}
+
+.dh-combo-option {
+    padding: 6px 10px;
+    font-size: 0.85em;
+    color: #f1c40f;
+    cursor: pointer;
+}
+
+.dh-combo-option:hover {
+    background: #2a2f3d;
 }
 
 .dh-modal-textarea {

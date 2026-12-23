@@ -48,6 +48,7 @@ const TEXTAREA_HEIGHTS_STORAGE_KEY = 'pinkdagger_textarea_heights';
 
 // Alcances sugeridos no modal de arma (o campo aceita qualquer texto)
 const WEAPON_RANGES = ['Corpo a Corpo', 'Muito Próximo', 'Próximo', 'Longe', 'Muito Longe'];
+const WEAPON_DAMAGE_TYPES = ['fis', 'mag'];
 
 // Atributos principais e recursos/trackers fixos do sistema Daggerheart
 const FIXED_TRAITS = ['agilidade', 'força', 'acuidade', 'instinto', 'presença', 'conhecimento'];

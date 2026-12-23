@@ -22,6 +22,8 @@ function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null, e
         traitOptionsHTML += `<option value="${weaponData.trait}" selected>${weaponData.trait}</option>`;
     }
 
+    const damageParts = splitWeaponDamageField(weaponData.damageRaw);
+
     modalOverlay.innerHTML = `
         <div class="dh-modal-box">
             <h3 class="dh-modal-title">Editar Arma: ${weaponData.title || 'Arma'}</h3>
@@ -37,14 +39,17 @@ function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null, e
             </div>
             <div class="dh-modal-field">
                 <label>Alcance:</label>
-                <input type="text" class="dh-modal-input" id="dh-edit-weapon-range" list="dh-weapon-range-options" value="${escapeHtml(weaponData.range || '')}" placeholder="Ex: Corpo a Corpo, Longe...">
-                <datalist id="dh-weapon-range-options">
-                    ${WEAPON_RANGES.map(range => `<option value="${range}"></option>`).join('')}
-                </datalist>
+                ${getComboInputHTML('dh-edit-weapon-range', weaponData.range, WEAPON_RANGES, 'Ex: Corpo a Corpo, Longe...')}
             </div>
-            <div class="dh-modal-field">
-                <label>Fórmula de Dano:</label>
-                <input type="text" class="dh-modal-input" id="dh-edit-weapon-damage" value="${weaponData.damageRaw || ''}" placeholder="Ex: [[@{proficiência}d8 + 0]]">
+            <div class="dh-modal-row">
+                <div class="dh-modal-field dh-modal-field-grow">
+                    <label>Fórmula de Dano:</label>
+                    <input type="text" class="dh-modal-input" id="dh-edit-weapon-damage" value="${escapeHtml(damageParts.formula)}" placeholder="Ex: @{proficiência}d8+0">
+                </div>
+                <div class="dh-modal-field dh-modal-field-type">
+                    <label>Tipo de Dano:</label>
+                    ${getComboInputHTML('dh-edit-weapon-damage-type', damageParts.type, WEAPON_DAMAGE_TYPES, 'Ex: fis')}
+                </div>
             </div>
             <div class="dh-modal-field">
                 <label>Descrição / Efeito:</label>
@@ -58,6 +63,7 @@ function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null, e
     `;
 
     doc.body.appendChild(modalOverlay);
+    setupComboInputs(doc, modalOverlay);
 
     const closeModal = () => modalOverlay.remove();
 
@@ -68,7 +74,10 @@ function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null, e
         const newName = modalOverlay.querySelector('#dh-edit-weapon-name').value.replace(/\s+/g, ' ').trim() || weaponData.title;
         const newTrait = modalOverlay.querySelector('#dh-edit-weapon-trait').value.trim();
         const newRange = modalOverlay.querySelector('#dh-edit-weapon-range').value.trim();
-        const newDamage = modalOverlay.querySelector('#dh-edit-weapon-damage').value.trim();
+        const newDamage = joinWeaponDamageField(
+            modalOverlay.querySelector('#dh-edit-weapon-damage').value,
+            modalOverlay.querySelector('#dh-edit-weapon-damage-type').value
+        );
         const newDesc = modalOverlay.querySelector('#dh-edit-weapon-desc').value.trim();
 
         const nameProblem = checkCardUniqueNames(doc, { rawName, newName, extraEntries: extraNameEntries });

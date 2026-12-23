@@ -15,6 +15,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Patamares em fichas antigas:** a seção **Passando de Nível** agora aparece em toda ficha de personagem, com o botão **+ Patamares** enquanto faltar algum dos três cartões. Clicar cria só os patamares que a ficha ainda não tem, iguais aos do Criar Personagem, e o botão some quando os três existem.
 
 ### Melhorias
+- **Editar Arma:** o nome de cada campo fica mais perto do campo. A **Fórmula de Dano** não mostra mais os colchetes `[[ ]]`, que agora são colocados sozinhos ao salvar, então apagar sem querer não quebra a rolagem. Também há um campo novo, **Tipo de Dano** (`fis`, `mag` ou o que você escrever), que aparece na macro depois da fórmula, como `[[ @{proficiência}d6+6 ]] fis`, e embaixo do dano no cartão da arma na visualização Oficial. No **Alcance**, a setinha ▾ mostra sempre todas as opções, mesmo com texto no campo, e o campo continua aceitando qualquer texto.
 - **Passando de Nível:** os cartões de nível agora ficam sempre em três colunas, lado a lado, com o texto um pouco menor para caber.
 - **Itens no Equipamento:** na visualização Oficial, os itens da aba **Equipamento** aparecem no mesmo formato da faixa **Em Mãos**: cada item é um chip com a miniatura da imagem, o nome e a quantidade `− 2 +`, mais a ⭐ e o ✏️. Passar o mouse mostra a carta inteira do item, e clicar manda o item para o chat.
 
