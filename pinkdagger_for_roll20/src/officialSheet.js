@@ -532,6 +532,74 @@ function buildOfficialSheetHTML(data) {
     `;
 }
 
+// Ficha de monstro (NPC) na visualização Oficial: um bloco como o do livro. Nome grande, tipo e patamar,
+// descrição e motivações; uma caixa com Dificuldade, Limiares, PV, PF, o ataque e as experiências; e as
+// habilidades em texto corrido ("Nome: texto"). Usa os mesmos ids e classes da ficha Clássica de NPC
+// (dh-npc-weapon-card, dh-exp-card, dh-npc-ability-card...), então rolar, editar e os botões + funcionam igual.
+function buildOfficialNpcHTML(data) {
+    const sep = '<span class="dh-of-npc-sep">|</span>';
+
+    const attack = data.attack;
+    const attackHTML = attack
+        ? `<div class="dh-npc-weapon-card dh-of-npc-attack" data-card-fullname="${escapeHtml(attack.rawName)}" title="Clique para rolar o ataque">
+                <span><strong>ATQ:</strong> ${attack.atqHTML}</span>${sep}
+                <span><strong>${escapeHtml(attack.title)}:</strong> ${attack.alcanceHTML}</span>${sep}
+                <span>${attack.damageHTML}</span>
+                <button class="dh-of-npc-edit" id="dh-npc-attack-edit" title="Editar Ataque">✏️</button>
+            </div>`
+        : `<div class="dh-of-npc-attack dh-npc-missing-weapon"><button class="dh-add-missing-btn" id="dh-npc-add-attack-macro">+ Criar Macro de Ataque</button></div>`;
+
+    const expsHTML = data.exps.map(exp => `<span class="dh-exp-card dh-of-npc-exp" data-card-fullname="${escapeHtml(exp.rawName)}" title="Clique para rolar">${escapeHtml(exp.name)} ${escapeHtml(exp.mod)}</span>`).join(', ');
+
+    const abilitiesHTML = data.abilities.map(abil => {
+        // O primeiro texto sem nome segue o nome da habilidade, como no livro; efeitos com nome vêm depois
+        const [first, ...rest] = abil.effects;
+        const firstHTML = first ? `${first.key ? `<em>${escapeHtml(first.key)}:</em> ` : ''}${formatCardText(first.text)}` : '';
+        const restHTML = rest.map(eff => `<div class="dh-of-npc-ability-more">${eff.key ? `<em>${escapeHtml(eff.key)}:</em> ` : ''}${formatCardText(eff.text)}</div>`).join('');
+        return `
+            <div class="dh-npc-ability-card dh-of-npc-ability" data-card-fullname="${escapeHtml(abil.rawName)}" title="Clique para rolar a habilidade">
+                <button class="dh-card-edit-btn dh-of-npc-edit" data-abil-idx="${abil.abilIdx}" data-card-fullname="${escapeHtml(abil.rawName)}" data-card-type="Habilidade" title="Editar Habilidade">✏️</button>
+                <div><span class="dh-of-npc-ability-name">${escapeHtml(abil.title)}:</span> ${firstHTML}</div>
+                ${restHTML}
+                ${getCardImageHTML(abil.image)}
+                ${getCardCountersHTML(abil.rawName, abil.counters)}
+            </div>`;
+    }).join('');
+
+    return `
+        <div class="dh-of dh-of-npc">
+            <div class="dh-of-npc-block">
+                <div class="dh-of-npc-name">${escapeHtml(data.name || 'Monstro')}</div>
+                <div class="dh-of-npc-header">
+                    ${data.tierTipoHTML}
+                    ${data.descPart}
+                    ${data.motivPart}
+                </div>
+                <div class="dh-of-npc-stats">
+                    <div class="dh-of-npc-stat-line">
+                        <span><strong>Dificuldade:</strong> ${data.difHTML}</span>${sep}
+                        <span><strong>Limiares:</strong> ${data.limiaresHTML}</span>${sep}
+                        <span>${data.vidaHTML} <strong>PV</strong></span>${sep}
+                        <span>${data.fadigaHTML} <strong>PF</strong></span>
+                    </div>
+                    ${attackHTML}
+                    <div class="dh-of-npc-stat-line" id="dh-npc-experiences-container">
+                        <strong>Experiência:</strong> ${expsHTML || '<span class="dh-of-npc-empty">nenhuma</span>'}
+                        <button class="dh-add-btn dh-of-npc-add" id="dh-npc-add-exp" title="Adicionar Experiência">+</button>
+                    </div>
+                </div>
+                <div class="dh-of-npc-section">
+                    <span>Habilidades</span>
+                    <button class="dh-add-btn dh-of-npc-add" id="dh-npc-add-hab" title="Adicionar Habilidade">+</button>
+                </div>
+                <div id="dh-npc-abilities-container">
+                    ${abilitiesHTML || '<div class="dh-of-npc-empty">Nenhuma habilidade cadastrada. Clique no + acima para adicionar.</div>'}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 // Botões que só existem na visualização Oficial (na Clássica, Nível e Proficiência ficam no topo)
 // Barra de Ouro: clicar num espaço marca até ele (clicar no último marcado desmarca);
 // −/+ trocam 10 punhados por 1 bolsa e 10 bolsas por 1 baú, e desfazem a troca quando falta

@@ -618,6 +618,10 @@ function populateDaggerheartData(doc) {
         let expCount = 0;
         let attackMacroFullName = null;
         let attackEditData = null;
+        // Os mesmos dados em texto corrido, para o bloco de monstro da visualização Oficial
+        let officialAttack = null;
+        const officialExps = [];
+        const officialAbilities = [];
 
         if (abilityElements.length > 0) {
             abilityElements.forEach((abil, abilIdx) => {
@@ -684,6 +688,17 @@ function populateDaggerheartData(doc) {
                         atqTagHTML = `<button class="dh-add-missing-btn" data-missing-npc-attr="atq" data-default="10" title="Adicionar Atributo Atq">+ Atq</button>`;
                     }
 
+                    const atqText = npcStats.atq.exists
+                        ? `${/^[+-]/.test(String(npcStats.atq.val).trim()) ? '' : '+'}${String(npcStats.atq.val).trim()}`
+                        : atqTagHTML;
+                    officialAttack = {
+                        rawName,
+                        title: attackTitle,
+                        atqHTML: atqText,
+                        alcanceHTML: resolvedAlcance || alcanceTagHTML,
+                        damageHTML: resolvedDamage || damageTagHTML
+                    };
+
                     // Valores atuais para o modal de edição (atributos que faltam são criados com o nome padrão)
                     attackEditData = {
                         nome_ataque: { attrName: npcStats.nome_ataque.attrName || 'Nome_Ataque', value: npcStats.nome_ataque.exists ? npcStats.nome_ataque.val : attackTitle },
@@ -711,6 +726,7 @@ function populateDaggerheartData(doc) {
                     const fields = extractMacroFields(macroContent);
                     const expName = fields['name'] ? formatTextWithNewlines(fields['name']) : rawName.substring(4).trim();
                     const expMod = fields['modificador'] || fields['mod'] || '+0';
+                    officialExps.push({ rawName, name: expName, mod: expMod });
 
                     expCardsHTML += `
                         <div class="dh-exp-card" data-card-fullname="${rawName}">
@@ -724,6 +740,7 @@ function populateDaggerheartData(doc) {
                     const image = getCardImageUrl(macroContent);
                     const counters = getCardCounters(macroContent);
                     let effectsHTML = '';
+                    const officialEffects = [];
 
                     Object.keys(fields).forEach(key => {
                         const text = stripCardImageLinks(fields[key]);
@@ -731,12 +748,15 @@ function populateDaggerheartData(doc) {
                         if (key !== 'name' && text && !parseCardCounter(fields[key])) {
                             if (key === '__raw_desc__' || key === 'desc' || key === 'descrição' || key === 'descricao' || key === 'efeito') {
                                 effectsHTML += `<div class="dh-heritage-effect">${formatCardText(text)}</div>`;
+                                officialEffects.push({ key: '', text });
                             } else {
                                 const formattedKey = key.charAt(0).toUpperCase() + key.slice(1);
                                 effectsHTML += `<div class="dh-heritage-effect"><span class="dh-heritage-effect-name">${formattedKey}:</span>${formatCardText(text)}</div>`;
+                                officialEffects.push({ key: formattedKey, text });
                             }
                         }
                     });
+                    officialAbilities.push({ rawName, abilIdx, title: cardTitle, effects: officialEffects, image, counters });
 
                     abilityCardsHTML += `
                         <div class="dh-heritage-card dh-npc-ability-card" data-card-fullname="${rawName}">
@@ -836,8 +856,21 @@ function populateDaggerheartData(doc) {
             </div>
         `;
 
-        root.innerHTML = npcHeaderHTML + npcAttrsHTML + npcExpSectionHTML + npcAbilitiesSectionHTML;
-        applySimpleCardView(doc, root, ['#dh-npc-abilities-container']);
+        if (getPinkDaggerSettings().cardView === 'official') {
+            // Visualização Oficial: um bloco de monstro como o do livro, com os mesmos ids e classes,
+            // para os cliques e botões abaixo valerem igual
+            root.innerHTML = buildOfficialNpcHTML({
+                name: getSheetCharacterName(doc),
+                tierTipoHTML, descPart, motivPart,
+                difHTML, limiaresHTML, vidaHTML, fadigaHTML,
+                attack: officialAttack,
+                exps: officialExps,
+                abilities: officialAbilities
+            });
+        } else {
+            root.innerHTML = npcHeaderHTML + npcAttrsHTML + npcExpSectionHTML + npcAbilitiesSectionHTML;
+            applySimpleCardView(doc, root, ['#dh-npc-abilities-container']);
+        }
 
         // --- Listeners do NPC ---
         // Rolagem da arma

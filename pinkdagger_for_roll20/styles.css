@@ -4976,3 +4976,199 @@ body.dh-docked .dh-container {
 .dh-rest-vault-btn:hover {
     background: rgba(232, 93, 158, 0.15);
 }
+
+/* --- Ficha de monstro (NPC) na visualização Oficial: bloco no estilo do livro --- */
+.dh-of-npc-block {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px 18px;
+    background: #f6f0e1;
+    border: 2px solid #d9b25f;
+    border-radius: 12px;
+    color: var(--of-ink);
+    font-family: var(--of-body);
+    font-size: 1.02em;
+    line-height: 1.4;
+}
+
+.dh-of-npc-name {
+    font-family: var(--of-display);
+    font-size: 1.8em;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--of-ink);
+}
+
+.dh-of-npc-header {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.dh-of-npc .dh-npc-tier-tipo {
+    font-family: var(--of-body);
+    font-size: 1.05em;
+    font-style: italic;
+    font-weight: 700;
+    color: var(--of-ink);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.dh-of-npc .dh-npc-desc {
+    font-size: 1em;
+    color: var(--of-ink);
+}
+
+.dh-of-npc .dh-npc-tactics {
+    padding: 0;
+    margin: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    font-size: 1em;
+    color: var(--of-ink);
+}
+
+.dh-of-npc .dh-npc-tactics-label {
+    color: var(--of-ink);
+    font-weight: 800;
+}
+
+/* Caixa branca com Dificuldade, Limiares, PV, PF, ataque e experiências */
+.dh-of-npc-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 4px 0;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid #d7cdb8;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.dh-of-npc-stat-line,
+.dh-of-npc-attack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+}
+
+.dh-of-npc .dh-npc-attr-value {
+    font-size: 1em;
+    font-weight: normal;
+    color: var(--of-ink);
+}
+
+.dh-of-npc-sep {
+    color: var(--of-grey);
+}
+
+.dh-of-npc-attack.dh-npc-weapon-card {
+    width: auto;
+    padding: 2px 4px;
+    margin: 0 -4px;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.dh-of-npc-attack.dh-npc-weapon-card:hover,
+.dh-of-npc-exp:hover,
+.dh-of-npc-ability:hover {
+    background: rgba(217, 178, 95, 0.18);
+}
+
+.dh-of-npc .dh-exp-card.dh-of-npc-exp {
+    display: inline;
+    padding: 0 2px;
+    background: none;
+    border: none;
+    border-radius: 3px;
+    color: var(--of-ink);
+    cursor: pointer;
+}
+
+.dh-of-npc-empty {
+    color: var(--of-grey);
+    font-style: italic;
+}
+
+.dh-of-npc-edit {
+    margin-left: auto;
+    padding: 1px 5px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    font-size: 0.85em;
+    cursor: pointer;
+    opacity: 0.45;
+}
+
+.dh-of-npc-edit:hover {
+    border-color: #d9b25f;
+    opacity: 1;
+}
+
+.dh-of-npc .dh-add-btn.dh-of-npc-add {
+    margin-left: auto;
+    color: var(--of-ink);
+    border-color: #d9b25f;
+    background: #fff;
+}
+
+/* "HABILIDADES" */
+.dh-of-npc-section {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-family: var(--of-heading);
+    font-size: 1.25em;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--of-ink);
+}
+
+#dh-npc-abilities-container .dh-of-npc-ability {
+    position: relative;
+    margin: 0 -6px;
+    padding: 3px 34px 3px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.dh-of-npc-ability + .dh-of-npc-ability {
+    margin-top: 4px;
+}
+
+.dh-of-npc-ability .dh-of-npc-edit {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+}
+
+.dh-of-npc-ability-name {
+    font-weight: 800;
+    font-style: italic;
+}
+
+.dh-of-npc-ability-more {
+    margin-top: 2px;
+}
+
+.dh-of-npc-ability em {
+    font-weight: 700;
+}
+
+.dh-of-npc .dh-rule-highlight {
+    color: var(--of-ink);
+}
