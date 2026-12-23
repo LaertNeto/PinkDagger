@@ -227,6 +227,19 @@ function openLevelUpModal(doc) {
     const neededExps = () => pickCount('exp') * 2;
     const domSlots = () => 1 + pickCount('dom');
 
+    // Cartas que vão mesmo para a ficha (as de opções desmarcadas ficam de fora)
+    const activeCards = () => ({
+        dom: state.cards.dom.slice(0, domSlots()),
+        sub: pickCount('sub') ? state.cards.sub.slice(0, 1) : [],
+        cla: pickCount('multi') ? state.cards.cla.slice(0, 1) : []
+    });
+
+    // Nomes novos deste formulário (cartas e a experiência nova), menos a carta `skip` ("slotKey:idx")
+    const pendingNameEntries = (skip = '') => [
+        ...getPendingCardNameEntries(state.cards, 'levelup', skip),
+        ...(isTierStart ? getPendingExperienceNameEntry(state.newExp, 'levelup:exp') : [])
+    ];
+
     // Mantém as escolhas dependentes coerentes quando uma opção sai
     const trimDependents = () => {
         state.traits = state.traits.slice(0, neededTraits());
@@ -400,7 +413,11 @@ function openLevelUpModal(doc) {
     const validateStep = (step) => {
         const name = STEPS[step];
         if (name === 'Novo Nível' && !state.cards.dom[0]) return 'Escolha a nova carta de domínio (botão + Dom).';
-        if (name === 'Novo Patamar' && !cleanPdfMacroKey(state.newExp)) return 'Escreva a nova experiência.';
+        if (name === 'Novo Patamar') {
+            if (!cleanPdfMacroKey(state.newExp)) return 'Escreva a nova experiência.';
+            const problem = findUniqueNameConflict([...getSheetUniqueNameEntries(doc), ...getPendingCardNameEntries(state.cards, 'levelup')], cleanPdfMacroKey(state.newExp));
+            if (problem) return problem;
+        }
         if (name === 'Pega 2') {
             if (spent() < 2) return 'Marque duas opções no Pega 2.';
             if (state.traits.length < neededTraits()) return `Escolha ${neededTraits()} atributos para o +1.`;
@@ -446,6 +463,14 @@ function openLevelUpModal(doc) {
                 setStatus(problem, true);
                 return;
             }
+        }
+        const nameProblem = findPendingUniqueNameProblem(getSheetUniqueNameEntries(doc), [
+            ...getPendingCardNameEntries(activeCards(), 'levelup'),
+            ...(isTierStart ? getPendingExperienceNameEntry(state.newExp, 'levelup:exp') : [])
+        ]);
+        if (nameProblem) {
+            setStatus(nameProblem, true);
+            return;
         }
         busy = true;
         overlay.querySelectorAll('button, input').forEach(el => { el.disabled = true; });
@@ -513,7 +538,7 @@ function openLevelUpModal(doc) {
             else if (state.traits.length < neededTraits()) state.traits.push(trait);
             render();
         } else if (act === 'add-card') {
-            let macro = createWizardCardMacro(slotKey);
+            let macro = createWizardCardMacro(doc, slotKey, pendingNameEntries());
             if (!macro) return;
             // A subclasse aprimorada não repete o atributo de conjuração (ele já está na subclasse de base)
             if (slotKey === 'sub') macro = setWizardSpellcastField(macro, '');
@@ -523,7 +548,7 @@ function openLevelUpModal(doc) {
             editWizardCardMacro(doc, slotKey, state.cards[slotKey][idx], (newMacro) => {
                 state.cards[slotKey][idx] = newMacro;
                 render();
-            });
+            }, pendingNameEntries(`${slotKey}:${idx}`));
         } else if (act === 'remove-card') {
             state.cards[slotKey].splice(idx, 1);
             render();

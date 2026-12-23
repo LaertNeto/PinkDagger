@@ -136,12 +136,13 @@ function addNewMacroToRoll20(doc, prefix, promptMessage, customFullName = null, 
         let cleanName = '';
 
         if (!fullMacroName) {
-            const itemName = prompt(promptMessage);
-            if (!itemName || !itemName.trim()) {
+            // Nome repetido (em qualquer carta, macro, contador ou atributo) pede outro
+            const itemName = promptUniqueName(doc, promptMessage);
+            if (!itemName) {
                 if (pinkDaggerNav) pinkDaggerNav.click();
                 return;
             }
-            cleanName = itemName.trim();
+            cleanName = itemName;
             fullMacroName = `${prefix}_${cleanName}`;
         } else {
             cleanName = customFullName;
@@ -214,12 +215,11 @@ function addNewAttributeToRoll20(doc, attrName, promptMessage, defaultVal = "0",
         // Se attrName não foi informado, pede o nome ao usuário
         let resolvedAttrName = attrName;
         if (!resolvedAttrName) {
-            resolvedAttrName = prompt(promptMessage);
-            if (!resolvedAttrName || !resolvedAttrName.trim()) {
+            resolvedAttrName = promptUniqueName(doc, promptMessage);
+            if (!resolvedAttrName) {
                 if (pinkDaggerNav) pinkDaggerNav.click();
                 return;
             }
-            resolvedAttrName = resolvedAttrName.trim();
         }
 
         let cleanVal = defaultVal;
@@ -620,6 +620,137 @@ async function syncCardMacroName(doc, rawName, newCardName, itemLabel = 'A carta
     const renamed = await renameAbilityInRoll20(doc, rawName, newRawName);
     if (!renamed) console.error(`Não foi possível renomear a macro "${rawName}" para "${newRawName}".`);
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// Nomes únicos: nenhuma carta, macro, contador ou atributo pode repetir o nome de outro,
+// ignorando o prefixo (dom_Fogo e cla_Fogo contam como o mesmo nome) e maiúsculas.
+// Contadores só precisam ser únicos dentro da própria carta e diferentes de cartas, macros e atributos.
+// ---------------------------------------------------------------------------
+const UNIQUE_NAME_PREFIXES = {
+    dom: 'a carta de domínio', vau: 'a carta de domínio (na Reserva)', cla: 'a classe', sub: 'a subclasse',
+    esp: 'a habilidade de esperança', anc: 'a ancestralidade', com: 'a comunidade', wea: 'a arma',
+    exp: 'a experiência', item: 'o item', hab: 'a habilidade', lvl: 'o patamar', txt: 'o texto', ataque: 'o ataque'
+};
+const UNIQUE_NAME_PREFIX_REGEX = new RegExp(`^(${Object.keys(UNIQUE_NAME_PREFIXES).join('|')})_`, 'i');
+
+// Atributos internos da extensão, que a pessoa não nomeia
+const UNIQUE_NAME_IGNORED_ATTRIBUTES = /^(pinkdagger_|moeda_)/i;
+
+// "por" + "a classe" -> "pela classe"; "de" + "o atributo" -> "do atributo"
+function contractUniqueNameLabel(preposition, label) {
+    const forms = { por: { a: 'pela', o: 'pelo' }, de: { a: 'da', o: 'do' } };
+    const match = label.match(/^([ao]) /);
+    return match ? `${forms[preposition][match[1]]} ${label.slice(2)}` : `${preposition} ${label}`;
+}
+
+function normalizeUniqueName(name) {
+    return String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+// "dom_Fogo" -> { base: "fogo", label: 'a carta de domínio "Fogo"' }
+function describeMacroName(fullName) {
+    const match = fullName.match(UNIQUE_NAME_PREFIX_REGEX);
+    const display = (match ? fullName.slice(match[0].length) : fullName).replace(/\s+/g, ' ').trim();
+    const kind = match ? UNIQUE_NAME_PREFIXES[match[1].toLowerCase()] : 'a macro';
+    return { base: normalizeUniqueName(display), label: `${kind} "${display}"` };
+}
+
+// O nome de uma macro e os contadores dela. owner padrão: o nome completo da macro.
+function getMacroUniqueNameEntries(fullName, macro, owner = fullName.toLowerCase()) {
+    const { base, label } = describeMacroName(fullName);
+    const entries = base ? [{ type: 'macro', base, label, owner }] : [];
+    getCardCounters(macro).forEach(counter => entries.push({
+        type: 'counter',
+        base: normalizeUniqueName(counter.name),
+        label: `o contador "${counter.name}" ${contractUniqueNameLabel('de', label)}`,
+        owner
+    }));
+    return entries;
+}
+
+// Entrada da lista de nomes: type 'macro' | 'counter' | 'attr'; owner identifica a carta dona
+// (o nome completo da macro), para a própria carta não contar como repetida ao ser editada
+function getSheetUniqueNameEntries(doc) {
+    const entries = [];
+    doc.querySelectorAll('.attributesabilities .abilities .abil').forEach(abil => {
+        const fullName = abil.querySelector('.abilname')?.innerText?.trim() || abil.querySelector('.abilname input')?.value?.trim() || '';
+        if (!fullName || fullName.startsWith('=====')) return;
+        entries.push(...getMacroUniqueNameEntries(fullName, abil.querySelector('textarea, input[name*="action"]')?.value || ''));
+    });
+    doc.querySelectorAll('.attributesabilities .attributes .attrib').forEach(attr => {
+        const name = attr.querySelector('.attrname')?.innerText?.trim() || attr.querySelector('.attrname input')?.value?.trim() || '';
+        if (!name || UNIQUE_NAME_IGNORED_ATTRIBUTES.test(name)) return;
+        entries.push({ type: 'attr', base: normalizeUniqueName(name), label: `o atributo "${name}"`, owner: `attr:${name.toLowerCase()}` });
+    });
+    return entries;
+}
+
+// Devolve a mensagem de nome repetido ou '' se estiver livre.
+// isCounter: contadores não se comparam com contadores de outras cartas.
+function findUniqueNameConflict(entries, name, { ignoreOwners = [], isCounter = false } = {}) {
+    const base = normalizeUniqueName(name);
+    if (!base) return '';
+    const ignored = ignoreOwners.map(o => String(o).toLowerCase());
+    const hit = entries.find(entry => entry.base === base
+        && !ignored.includes(entry.owner)
+        && !(isCounter && entry.type === 'counter'));
+    return hit ? `O nome "${String(name).trim()}" já é usado ${contractUniqueNameLabel('por', hit.label)}. Escolha outro nome.` : '';
+}
+
+// Confere nomes que ainda vão ser criados (Criar Personagem, Subir de Nível): cada um contra os
+// fixos (a ficha) e contra os outros pendentes de outra carta. Devolve a primeira mensagem ou ''.
+function findPendingUniqueNameProblem(fixedEntries, pendingEntries) {
+    for (const entry of pendingEntries) {
+        const others = [...fixedEntries, ...pendingEntries.filter(other => other.owner !== entry.owner)];
+        const isCounter = entry.type === 'counter';
+        const hit = others.find(other => other.base === entry.base && !(isCounter && other.type === 'counter'));
+        if (hit) return `${entry.label.charAt(0).toUpperCase()}${entry.label.slice(1)} tem o mesmo nome ${contractUniqueNameLabel('de', hit.label)}. Troque um dos dois.`;
+    }
+    return '';
+}
+
+// Confere o nome de uma carta e dos contadores dela antes de salvar. fieldNames: os outros campos da
+// carta (efeitos, Nível, Custo...), que não podem ter o nome de um contador. extraEntries: nomes que ainda
+// não estão na ficha (cartas do Criar Personagem ou do Subir de Nível). Devolve a mensagem ou ''.
+function checkCardUniqueNames(doc, { rawName = '', newName = '', counters = [], fieldNames = [], extraEntries = [] }) {
+    const entries = [...getSheetUniqueNameEntries(doc), ...extraEntries];
+    const ignoreOwners = rawName ? [rawName] : [];
+    // Nome que não mudou não é conferido: fichas antigas podem já ter repetidos, e editar outra coisa
+    // da carta (dano, descrição...) não deve ser bloqueado por isso
+    const nameChanged = !rawName || describeMacroName(rawName).base !== normalizeUniqueName(newName);
+    const nameProblem = newName && nameChanged ? findUniqueNameConflict(entries, newName, { ignoreOwners }) : '';
+    if (nameProblem) return nameProblem;
+
+    const seen = new Set();
+    const cardBase = normalizeUniqueName(newName);
+    const fieldBases = new Set(fieldNames.map(normalizeUniqueName).filter(Boolean));
+    for (const counter of counters) {
+        const base = normalizeUniqueName(counter.name);
+        if (!base) continue;
+        if (seen.has(base)) return `Há dois contadores chamados "${counter.name}" nesta carta. Use nomes diferentes.`;
+        seen.add(base);
+        if (base === cardBase) return `O contador "${counter.name}" tem o mesmo nome da carta. Escolha outro nome.`;
+        if (fieldBases.has(base)) return `O contador "${counter.name}" tem o mesmo nome de um campo da carta. Escolha outro nome.`;
+        const problem = findUniqueNameConflict(entries, counter.name, { ignoreOwners, isCounter: true });
+        if (problem) return problem;
+    }
+    return '';
+}
+
+// Pede um nome até ele estar livre (ou a pessoa cancelar). Devolve o nome ou null.
+function promptUniqueName(doc, message, { extraEntries = [], defaultValue = '' } = {}) {
+    let value = defaultValue;
+    while (true) {
+        const answer = prompt(message, value);
+        if (answer === null) return null;
+        const name = answer.replace(/\s+/g, ' ').trim();
+        if (!name) return null;
+        const problem = findUniqueNameConflict([...getSheetUniqueNameEntries(doc), ...extraEntries], name);
+        if (!problem) return name;
+        alert(problem);
+        value = name;
+    }
 }
 
 function abilityExistsInRoll20(doc, abilName) {

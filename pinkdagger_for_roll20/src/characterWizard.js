@@ -447,20 +447,64 @@ function renderWizardCard(slotKey, macro, idx) {
 }
 
 // "+" das cartas: mesma pergunta e mesmo modelo do "+" da ficha (addNewMacroToRoll20). Devolve a macro ou null.
-function createWizardCardMacro(slotKey) {
+// extraEntries: nomes que ainda não estão na ficha (as outras cartas do formulário), que também não podem repetir
+function createWizardCardMacro(doc, slotKey, extraEntries = []) {
     const slot = WIZARD_CARD_SLOTS[slotKey];
-    const cardName = cleanPdfMacroKey(prompt(slot.prompt) || '');
+    const cardName = cleanPdfMacroKey(promptUniqueName(doc, slot.prompt, { extraEntries }) || '');
     if (!cardName) return null;
     return MACRO_TEMPLATES[slot.prefix].replace(/\{\{name=[^\n}]*/, () => `{{name=${cardName}`);
 }
 
 // ✏️ das cartas: abre o editor original daquele tipo, que devolve a macro nova em onSave em vez de gravar no Roll20
-function editWizardCardMacro(doc, slotKey, macro, onSave) {
+function editWizardCardMacro(doc, slotKey, macro, onSave, extraEntries = []) {
     const slot = WIZARD_CARD_SLOTS[slotKey];
     const rawName = `${slot.prefix}_${getWizardCardName(macro)}`;
-    if (slot.editor === 'weapon') openEditWeaponModal(doc, -1, rawName, readWizardWeapon(macro), onSave);
-    else if (slot.editor === 'domain') openEditDomainModal(doc, -1, rawName, readWizardDomainCard(macro), onSave);
-    else openGeneralCardEditorForMacro(doc, -1, rawName, slot.tag, macro, onSave);
+    if (slot.editor === 'weapon') openEditWeaponModal(doc, -1, rawName, readWizardWeapon(macro), onSave, extraEntries);
+    else if (slot.editor === 'domain') openEditDomainModal(doc, -1, rawName, readWizardDomainCard(macro), onSave, extraEntries);
+    else openGeneralCardEditorForMacro(doc, -1, rawName, slot.tag, macro, onSave, extraEntries);
+}
+
+// Nomes das cartas guardadas num formulário (cards: { slotKey: [macro...] }), menos a carta `skip`
+// ("slotKey:idx"). ownerPrefix separa um formulário do outro.
+function getPendingCardNameEntries(cards, ownerPrefix, skip = '') {
+    const entries = [];
+    Object.entries(cards).forEach(([slotKey, list]) => list.forEach((macro, idx) => {
+        if (`${slotKey}:${idx}` === skip) return;
+        const name = getWizardCardName(macro);
+        if (!name) return;
+        entries.push(...getMacroUniqueNameEntries(`${WIZARD_CARD_SLOTS[slotKey].prefix}_${name}`, macro, `${ownerPrefix}:${slotKey}:${idx}`));
+    }));
+    return entries;
+}
+
+function getPendingExperienceNameEntry(name, owner) {
+    const clean = cleanPdfMacroKey(name || '');
+    return clean ? [{ type: 'macro', base: normalizeUniqueName(clean), label: `a experiência "${clean}"`, owner }] : [];
+}
+
+// Atributos e macros fixos que o Criar Personagem grava: nenhuma carta ou experiência pode ter esses nomes
+function getWizardFixedNameEntries() {
+    const attrs = ['Nível', 'Proficiência', 'Evasão', 'Vida', 'Fadiga', 'Armadura', 'Esperança', 'Limiar-Menor', 'Limiar-Maior', 'Dominio1', 'Dominio2', ...WIZARD_TRAITS];
+    return [
+        ...attrs.map(name => ({ type: 'attr', base: normalizeUniqueName(name), label: `o atributo "${name}"`, owner: `attr:${name.toLowerCase()}` })),
+        { type: 'macro', base: 'inventario', label: 'o inventário', owner: 'inventario' },
+        ...WIZARD_LEVEL_TIERS.map(tier => ({ type: 'macro', base: normalizeUniqueName(tier.name), label: `o patamar "${tier.name}"`, owner: `lvl_${tier.name}`.toLowerCase() }))
+    ];
+}
+
+// Todos os nomes do formulário do Criar Personagem, menos a carta `skip`
+function getWizardStateNameEntries(state, skip = '') {
+    const cards = { ...state.cards };
+    if (state.primaryHands === 'two') cards.secondary = [];
+    return [
+        ...getPendingCardNameEntries(cards, 'wizard', skip),
+        ...state.experiences.flatMap((name, i) => (skip === `exp:${i}` ? [] : getPendingExperienceNameEntry(name, `wizard:exp:${i}`)))
+    ];
+}
+
+// Primeiro nome repetido do formulário inteiro, ou ''
+function findWizardNameProblem(doc, state) {
+    return findPendingUniqueNameProblem([...getWizardFixedNameEntries(), ...getSheetUniqueNameEntries(doc)], getWizardStateNameEntries(state));
 }
 
 function openCharacterWizardModal(doc) {
@@ -724,6 +768,11 @@ function openCharacterWizardModal(doc) {
                 return;
             }
         }
+        const nameProblem = findWizardNameProblem(doc, state);
+        if (nameProblem) {
+            setStatus(nameProblem, true);
+            return;
+        }
         if (!isSheetEmptyForImport(doc)) {
             setStatus('O personagem só pode ser criado em ficha vazia. Use um personagem novo ou apague os atributos e macros em Atributos e Habilidades.', true);
             return;
@@ -748,7 +797,7 @@ function openCharacterWizardModal(doc) {
         const slot = WIZARD_CARD_SLOTS[slotKey];
         const list = state.cards[slotKey];
         if (list.length >= slot.max) return;
-        let macro = createWizardCardMacro(slotKey);
+        let macro = createWizardCardMacro(doc, slotKey, [...getWizardFixedNameEntries(), ...getWizardStateNameEntries(state)]);
         if (!macro) return;
         if (slotKey === 'sub') macro = setWizardSpellcastField(macro, state.spellcast);
         list.push(macro);
@@ -760,7 +809,7 @@ function openCharacterWizardModal(doc) {
             state.cards[slotKey][idx] = newMacro;
             if (slotKey === 'sub') state.spellcast = getWizardSpellcastFromMacro(newMacro);
             render();
-        });
+        }, [...getWizardFixedNameEntries(), ...getWizardStateNameEntries(state, `${slotKey}:${idx}`)]);
     };
 
     // --- Eventos ---
@@ -814,7 +863,9 @@ function openCharacterWizardModal(doc) {
         } else if (act === 'back') {
             goTo(state.step - 1);
         } else if (act === 'next') {
-            const problem = validateWizardStep(state, state.step);
+            // As experiências já conferem os nomes ao sair do passo delas
+            const problem = validateWizardStep(state, state.step)
+                || (WIZARD_STEPS[state.step] === 'Experiências' ? findWizardNameProblem(doc, state) : '');
             if (problem) {
                 setStatus(problem, true);
                 return;

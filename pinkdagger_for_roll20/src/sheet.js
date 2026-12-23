@@ -1620,13 +1620,9 @@ function populateDaggerheartData(doc) {
     const addTxtBtn = root.querySelector('#dh-add-txt');
     if (addTxtBtn) {
         addTxtBtn.addEventListener('click', () => {
-            const textName = prompt('Nome do novo Texto:')?.trim();
-            if (!textName) return;
             // As caixas acham a macro pelo nome: um nome repetido gravaria sempre na primeira
-            if (abilityExistsInRoll20(doc, `txt_${textName}`)) {
-                alert(`Já existe um texto chamado "${textName}".`);
-                return;
-            }
+            const textName = promptUniqueName(doc, 'Nome do novo Texto:');
+            if (!textName) return;
             addNewMacroToRoll20(doc, 'txt', null, `txt_${textName}`);
         });
     }

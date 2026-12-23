@@ -1,5 +1,5 @@
 // onSave (opcional): recebe a macro nova em vez de gravar no Roll20 (usado pelo Criar Personagem)
-function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null) {
+function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null, extraNameEntries = []) {
     const existingModal = doc.getElementById('dh-weapon-edit-modal');
     if (existingModal) existingModal.remove();
 
@@ -70,6 +70,12 @@ function openEditWeaponModal(doc, abilIdx, rawName, weaponData, onSave = null) {
         const newRange = modalOverlay.querySelector('#dh-edit-weapon-range').value.trim();
         const newDamage = modalOverlay.querySelector('#dh-edit-weapon-damage').value.trim();
         const newDesc = modalOverlay.querySelector('#dh-edit-weapon-desc').value.trim();
+
+        const nameProblem = checkCardUniqueNames(doc, { rawName, newName, extraEntries: extraNameEntries });
+        if (nameProblem) {
+            alert(nameProblem);
+            return;
+        }
 
         if (onSave) onSave(buildWeaponMacro(weaponData.macro || '', rawName, newTrait, newDamage, newDesc, newRange, newName));
         else saveWeaponChanges(doc, abilIdx, rawName, newTrait, newDamage, newDesc, newRange, newName);
@@ -306,6 +312,13 @@ function readCounterEditor(modalOverlay) {
     return counters;
 }
 
+// Nomes dos contadores como estão no modal, com os repetidos (para avisar em vez de sumir com eles)
+function readCounterEditorNames(modalOverlay) {
+    return Array.from(modalOverlay.querySelectorAll('.dh-counter-name-input'))
+        .map(input => ({ name: input.value.replace(/[={}]/g, '').replace(/\s+/g, ' ').trim() }))
+        .filter(c => c.name);
+}
+
 function handleCardEditClick(doc, btn, abilityElements) {
     const abilIdx = parseInt(btn.getAttribute('data-abil-idx'), 10);
     const rawName = btn.getAttribute('data-card-fullname');
@@ -320,7 +333,7 @@ function handleCardEditClick(doc, btn, abilityElements) {
 
 // Abre o editor de carta (Classe, Subclasse, Esperança, Herança...) a partir do texto da macro.
 // onSave (opcional): recebe a macro nova em vez de gravar no Roll20 (usado pelo Criar Personagem)
-function openGeneralCardEditorForMacro(doc, abilIdx, rawName, cardType, macroContent, onSave = null) {
+function openGeneralCardEditorForMacro(doc, abilIdx, rawName, cardType, macroContent, onSave = null, extraNameEntries = []) {
     const fieldsList = extractMacroFieldsList(macroContent);
 
     let cardTitle = '';
@@ -340,10 +353,10 @@ function openGeneralCardEditorForMacro(doc, abilIdx, rawName, cardType, macroCon
         effectsList.push({ key: 'Efeito', value: '' });
     }
 
-    openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, getCardCounters(macroContent), getCardImageUrl(macroContent), onSave);
+    openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, getCardCounters(macroContent), getCardImageUrl(macroContent), onSave, extraNameEntries);
 }
 
-function openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, counters = [], imageUrl = '', onSave = null) {
+function openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, effectsList, counters = [], imageUrl = '', onSave = null, extraNameEntries = []) {
     const existingModal = doc.getElementById('dh-general-card-edit-modal');
     if (existingModal) existingModal.remove();
 
@@ -433,6 +446,18 @@ function openEditGeneralCardModal(doc, abilIdx, rawName, cardType, cardTitle, ef
             last.val = withCardImageLink(last.val, newImage);
         }
 
+        const nameProblem = checkCardUniqueNames(doc, {
+            rawName,
+            newName,
+            counters: readCounterEditorNames(modalOverlay),
+            fieldNames: updatedEffects.map(eff => eff.key),
+            extraEntries: extraNameEntries
+        });
+        if (nameProblem) {
+            alert(nameProblem);
+            return;
+        }
+
         if (onSave) onSave(buildGeneralCardMacro(newName, updatedEffects, readCounterEditor(modalOverlay)));
         else saveGeneralCardChanges(doc, abilIdx, rawName, newName, updatedEffects, readCounterEditor(modalOverlay));
         closeModal();
@@ -497,7 +522,7 @@ function saveGeneralCardChanges(doc, abilIdx, rawName, newName, effectsList, cou
 }
 
 // onSave (opcional): recebe a macro nova em vez de gravar no Roll20 (usado pelo Criar Personagem)
-function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null) {
+function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null, extraNameEntries = []) {
     const existingModal = doc.getElementById('dh-domain-edit-modal');
     if (existingModal) existingModal.remove();
 
@@ -598,6 +623,21 @@ function openEditDomainModal(doc, abilIdx, rawName, domainData, onSave = null) {
         const newCusto = modalOverlay.querySelector('#dh-edit-domain-custo').value.trim() || '0';
         const counters = readCounterEditor(modalOverlay);
         let buildMacro;
+
+        // Os campos fixos da carta e, no Livro, o nome de cada efeito não podem ser nome de contador
+        const fieldNames = ['Nível', 'Custo', 'Descrição', 'Tipo'];
+        if (bookCheckbox.checked) fieldNames.push(...readBookEffectsEditor(modalOverlay, false).map(eff => eff.name));
+        const nameProblem = checkCardUniqueNames(doc, {
+            rawName,
+            newName,
+            counters: readCounterEditorNames(modalOverlay),
+            fieldNames,
+            extraEntries: extraNameEntries
+        });
+        if (nameProblem) {
+            alert(nameProblem);
+            return;
+        }
 
         if (bookCheckbox.checked) {
             const effects = readBookEffectsEditor(modalOverlay, true);
@@ -727,6 +767,11 @@ function openEditItemModalForMacro(doc, rawName) {
         if (newImage === null) return;
         const newDesc = withCardImageLink(modalOverlay.querySelector('#dh-edit-item-desc').value, newImage);
         const newQty = Math.max(parseInt(modalOverlay.querySelector('#dh-edit-item-qty').value, 10) || 0, 0);
+        const nameProblem = checkCardUniqueNames(doc, { rawName, newName });
+        if (nameProblem) {
+            alert(nameProblem);
+            return;
+        }
         closeModal();
 
         // Busca a macro de novo: o Roll20 pode ter recriado a linha enquanto o modal estava aberto
