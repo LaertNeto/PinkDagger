@@ -4,7 +4,7 @@ Todas as mudanças relevantes do **PinkDagger for Roll20** ficam registradas aqu
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). As seções de cada versão são: **Novidades**, **Melhorias**, **Correções** e **Outros**.
 
-## [0.8.0] - não lançada
+## [0.8.0] - 2026-12-23
 
 ### Novidades
 - **Patamares no Criar Personagem:** o personagem criado passo a passo já vem com três cartões em **Passando de Nível** (aba **Detalhes** da visualização Oficial): **Segundo Patamar** (níveis 2 a 4), **Terceiro Patamar** (5 a 7) e **Quarto Patamar** (8 a 10), com as opções do livro e todas as caixinhas desmarcadas. O Terceiro e o Quarto trazem também a subclasse aprimorada, o +1 de Proficiência e a Multiclasse, e lembram de remover as marcações dos atributos no nível 5 e no 8. Cada patamar tem as próprias caixinhas de atributo.
