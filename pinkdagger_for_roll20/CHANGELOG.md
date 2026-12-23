@@ -4,6 +4,11 @@ Todas as mudanças relevantes do **PinkDagger for Roll20** ficam registradas aqu
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). As seções de cada versão são: **Novidades**, **Melhorias**, **Correções** e **Outros**.
 
+## [0.8.1] - não lançada
+
+### Novidades
+- **Atualização com um clique no Linux:** a pasta `updater` ganhou um auxiliar de atualização para Linux, em Python 3. Para instalar, abra um terminal na pasta `updater` e rode `bash instalar.sh`; para remover, `bash desinstalar.sh`. Ele é registrado no Chrome, Chromium, Edge, Brave, Vivaldi e Firefox encontrados, e daí em diante a janela **Verificar atualizações** atualiza a extensão igual ao Windows. No Linux, a janela mostra esse comando no lugar do `instalar.bat`. Navegadores instalados como Snap ou Flatpak em geral não conseguem usar o auxiliar, e o instalador avisa quando encontra um.
+
 ## [0.8.0] - 2026-12-23
 
 ### Novidades

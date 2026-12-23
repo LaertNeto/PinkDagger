@@ -70,21 +70,31 @@ async function callHelper(action) {
 }
 
 const IS_FIREFOX = navigator.userAgent.includes('Firefox');
+// No Linux o auxiliar é o instalar.sh (Python), rodado no terminal; no Windows, o instalar.bat
+const IS_LINUX = /Linux/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)
+    && !/Android|CrOS/i.test(navigator.userAgent);
+
+const INSTALLER = IS_LINUX
+    ? { file: 'instalar.sh', command: 'bash instalar.sh', step: ['abra um terminal na pasta ', { code: 'updater' }, ' e rode ', { code: 'bash instalar.sh' }], idFlag: '--extension-id' }
+    : { file: 'instalar.bat', command: 'instalar.bat', step: ['entre na pasta ', { code: 'updater' }, ' e dê dois cliques em ', { code: 'instalar.bat' }], idFlag: '-ExtensionId' };
+const FILE_MANAGER = IS_LINUX ? 'no gerenciador de arquivos' : 'no Explorer';
 
 const INSTALL_STEPS = [
     ['Para atualizar com um clique, instale o auxiliar uma vez:'],
-    ['1. Abra a pasta da extensão, entre em ', { code: 'updater' }, ' e dê dois cliques em ', { code: 'instalar.bat' }, '.'],
-    ['2. Recarregue a extensão em ', { code: 'chrome://extensions' }, ' (ou ', { code: 'edge://extensions' }, ') e abra esta janela de novo.']
+    ['1. Na pasta da extensão, ', ...INSTALLER.step, '.'],
+    ['2. Recarregue a extensão em ', { code: 'chrome://extensions' }, ' (ou ', { code: 'edge://extensions' }, ') e abra esta janela de novo.'],
+    ...(IS_LINUX ? [['O auxiliar precisa do Python 3 e não funciona em navegadores instalados como Snap ou Flatpak.']] : [])
 ];
 
-// O navegador não deixa a extensão abrir uma pasta do Windows nem saber onde ela está instalada.
+// O navegador não deixa a extensão abrir uma pasta do sistema nem saber onde ela está instalada.
 // O mais perto disso é a página de detalhes da extensão: lá, o caminho em "Carregada de" é um link
-// que abre a pasta no Explorer.
+// que abre a pasta no Explorer (ou no gerenciador de arquivos, no Linux).
 const INSTALL_STEPS_WITH_FOLDER = [
     ['O auxiliar de atualização ainda não foi instalado. Abrimos a página da extensão numa aba nova:'],
-    ['1. Lá, clique no caminho em ', { code: 'Carregada de' }, ' para abrir a pasta da extensão no Explorer.'],
-    ['2. Entre na pasta ', { code: 'updater' }, ' e dê dois cliques em ', { code: 'instalar.bat' }, '.'],
-    ['3. Na mesma página, clique em ↻ (Recarregar) e abra esta janela de novo.']
+    ['1. Lá, clique no caminho em ', { code: 'Carregada de' }, ` para abrir a pasta da extensão ${FILE_MANAGER}.`],
+    ['2. Depois, ', ...INSTALLER.step, '.'],
+    ['3. Na mesma página, clique em ↻ (Recarregar) e abra esta janela de novo.'],
+    ...(IS_LINUX ? [['O auxiliar precisa do Python 3 e não funciona em navegadores instalados como Snap ou Flatpak.']] : [])
 ];
 
 function openExtensionDetailsPage() {
@@ -97,7 +107,7 @@ function openExtensionDetailsPage() {
     });
 }
 
-// Sem o auxiliar, o botão leva até a pasta onde está o instalar.bat (o mais perto que o navegador deixa)
+// Sem o auxiliar, o botão leva até a pasta onde está o instalador do auxiliar (o mais perto que o navegador deixa)
 function installHelperClick() {
     setStatus(els.helperStatus, 'warn', INSTALL_STEPS_WITH_FOLDER);
     openExtensionDetailsPage();
@@ -126,10 +136,10 @@ function showHelperStatus(result) {
     } else if (/forbidden/i.test(detail)) {
         setStatus(els.helperStatus, 'warn', [
             ['O auxiliar está instalado, mas não reconheceu esta extensão. Rode na pasta ', { code: 'updater' }, ':'],
-            [{ code: `instalar.bat -ExtensionId ${chrome.runtime.id}` }]
+            [{ code: `${INSTALLER.command} ${INSTALLER.idFlag} ${chrome.runtime.id}` }]
         ]);
     } else if (result.error === 'config_missing') {
-        setStatus(els.helperStatus, 'error', [['A instalação do auxiliar está incompleta. Rode o ', { code: 'instalar.bat' }, ' de novo.']]);
+        setStatus(els.helperStatus, 'error', [['A instalação do auxiliar está incompleta. Rode o ', { code: INSTALLER.file }, ' de novo.']]);
     } else {
         setStatus(els.helperStatus, 'error', [['Erro ao falar com o auxiliar:'], [{ code: detail || result.error }]]);
     }
@@ -139,7 +149,7 @@ function showHelperStatus(result) {
 function showUpdateError(result) {
     const messages = {
         git_repo: [['A pasta é um repositório git; use ', { code: 'git pull' }, '.']],
-        extension_dir_invalid: [['O auxiliar não achou a extensão em ', { code: result.detail }, '. Rode o ', { code: 'instalar.bat' }, ' de novo.']],
+        extension_dir_invalid: [['O auxiliar não achou a extensão em ', { code: result.detail }, '. Rode o ', { code: INSTALLER.file }, ' de novo.']],
         manifest_not_found: [['A release baixada não contém a extensão. Baixe manualmente em ', { link: RELEASES_URL, text: 'GitHub' }, '.']]
     };
     setStatus(els.releaseStatus, 'error', messages[result.error] || [
@@ -209,7 +219,7 @@ async function init() {
     const helperState = showHelperStatus(helperResult.value);
     els.updateBtn.hidden = false;
     if (helperState === 'missing') {
-        // Sem o auxiliar, o botão continua clicável e leva até a pasta do instalar.bat
+        // Sem o auxiliar, o botão continua clicável e leva até a pasta do instalador do auxiliar
         els.updateBtn.disabled = false;
         els.updateBtn.textContent = 'Instalar auxiliar de atualização';
         els.updateBtn.addEventListener('click', installHelperClick);

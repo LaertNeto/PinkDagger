@@ -162,6 +162,22 @@ A partir daí, para atualizar:
 >
 > Se a pasta da extensão for um clone do repositório (`git`), o auxiliar não mexe nela: use `git pull`.
 
+### Atualização com um clique (Linux)
+
+No Linux o auxiliar é escrito em Python 3, que já vem na maioria das distribuições. Para instalar **uma vez**:
+
+1. Abra um terminal na pasta `updater` da extensão e rode:
+   ```bash
+   bash instalar.sh
+   ```
+2. Recarregue a extensão uma vez em `chrome://extensions`.
+
+Depois disso, a atualização funciona igual ao Windows: botão direito no ícone do PinkDagger > **Verificar atualizações** > **Atualizar agora**.
+
+> O auxiliar fica em `~/.local/share/PinkDagger/updater` e é registrado no Chrome, Chromium, Edge, Brave, Vivaldi e Firefox que estiverem instalados. Para removê-lo, rode `bash desinstalar.sh` na mesma pasta.
+>
+> Navegadores instalados como **Snap** ou **Flatpak** (como o Chromium que vem no Ubuntu) rodam isolados e em geral não conseguem chamar o auxiliar. Neles, use a atualização manual.
+
 ### Atualização manual
 
 1. Atualize a sua pasta local:
