@@ -5,7 +5,7 @@ const MACRO_TEMPLATES = {
     cla: `&{template:default} {{name=Nome da Classe\n}} {{Nome da habilidade=O que a habilidade faz.\n}}`,
     sub: `&{template:default} {{name=Nome da Subclasse\n}} {{Conjuração=Atributo\n}} {{Nome do Efeito=O que a habilidade faz.\n}}`,
     esp: `&{template:default} {{name=Nome da Habilidade\n}} {{O que a habilidade faz.\n}}`,
-    wea: `#Atributo-Agilidade &{template:default} {{name=Nome da Arma\n}} {{alcance=Corpo a Corpo\n}} {{dano=[[@{proficiência}d8 + 0]]\n}} {{desc=<OPCIONAL> Característica da arma.\n}}`,
+    wea: `${buildTraitRollMacro('Agilidade')} &{template:default} {{name=Nome da Arma\n}} {{alcance=Corpo a Corpo\n}} {{dano=[[@{proficiência}d8 + 0]]\n}} {{desc=<OPCIONAL> Característica da arma.\n}}`,
     dom: `&{template:default} {{name=Nome da Carta\n}} {{Nível=1\n}} {{Custo=0\n}} {{Descrição=O que a carta de domínio faz.\n}}`,
     exp: `&{template:default} {{name=Nome da Experiência\n}} {{Modificador=+2\n}}`,
     inv: `Itens:`,
@@ -54,3 +54,42 @@ const WEAPON_DAMAGE_TYPES = ['fis', 'mag'];
 const FIXED_TRAITS = ['agilidade', 'força', 'acuidade', 'instinto', 'presença', 'conhecimento'];
 const FIXED_TRACKERS = ['vida', 'fadiga', 'armadura', 'esperança'];
 
+
+// Rolagem de atributo do Daggerheart (Esperança e Medo + atributo), lida da própria ficha:
+// @{atributo} e @{character_name} dentro de uma habilidade do personagem leem os dados dele,
+// sem depender de macros do jogo (#Atributo-Nome) nem de token selecionado.
+// As armas começam com essa mesma rolagem, na mesma linha, antes do cartão da arma.
+function buildTraitRollMacro(trait) {
+    const name = String(trait || '').trim();
+    const attr = name.toLowerCase();
+    // Como nas outras macros, cada campo fecha com uma quebra de linha antes do }} para facilitar a leitura
+    return `&{template:default} {{name=${name}\n}} {{Personagem=@{character_name} \n}} {{Esperança=$[[0.computed]] \n}} {{Medo=$[[1.computed]]\n}} {{${name}= @{${attr}} \n}} {{Total=[[ [[1d12[Esperança] ]] + [[1d12[Medo] ]] + @{${attr}} ]] \n}}`;
+}
+
+// A rolagem de atributo no começo da macro, no formato de buildTraitRollMacro
+const TRAIT_ROLL_PREFIX_REGEX = /^\s*&\{template:default\}\s*\{\{\s*name\s*=\s*([^{}]+?)\s*\}\}\s*\{\{\s*Personagem\s*=\s*@\{character_name\}\s*\}\}[\s\S]*?\{\{\s*Total\s*=\s*\[\[\s*\[\[\s*1d12\[Esperança\]\s*\]\]\s*\+\s*\[\[\s*1d12\[Medo\]\s*\]\]\s*\+\s*@\{[^{}]+\}\s*\]\]\s*\}\}[ \t]*/i;
+// Formato antigo: chamada da macro do jogo
+const LEGACY_TRAIT_ROLL_REGEX = /#Atributo-([^\s{]+)[ \t]*/i;
+
+// Separa a rolagem de atributo do resto da macro: { trait, body, legacy }
+function splitTraitRollMacro(macro) {
+    const text = String(macro || '');
+    const current = text.match(TRAIT_ROLL_PREFIX_REGEX);
+    if (current) return { trait: current[1].trim(), body: text.slice(current[0].length).trim(), legacy: false };
+    const legacy = text.match(LEGACY_TRAIT_ROLL_REGEX);
+    if (legacy) return { trait: legacy[1].trim(), body: text.replace(LEGACY_TRAIT_ROLL_REGEX, '').trim(), legacy: true };
+    return { trait: '', body: text.trim(), legacy: false };
+}
+
+// Põe a rolagem do atributo no começo da macro (sem atributo, fica só o corpo)
+function joinTraitRollMacro(trait, body) {
+    const cleanBody = String(body || '').trim();
+    if (!trait) return cleanBody;
+    return cleanBody ? `${buildTraitRollMacro(trait)} ${cleanBody}` : buildTraitRollMacro(trait);
+}
+
+// Converte uma macro do formato antigo (#Atributo-Nome) para a rolagem própria; sem #Atributo- devolve igual
+function upgradeLegacyTraitRollMacro(macro) {
+    const parts = splitTraitRollMacro(macro);
+    return parts.legacy ? joinTraitRollMacro(parts.trait, parts.body) : macro;
+}

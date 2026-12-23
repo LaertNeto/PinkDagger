@@ -141,7 +141,9 @@ function readLevelUpSheet(doc) {
         evasion: num(get('evasão', 'evasao')),
         traits: Object.fromEntries(WIZARD_TRAITS.map(t => [t, num(attrs[t.toLowerCase()])])),
         experiences,
-        tierMacros
+        tierMacros,
+        // Dominio1, Dominio2 e Dominio3 (o da multiclasse)
+        domains: [1, 2, 3].map(slot => String(getDomainAttributeNames(slot).map(n => attrs[n]).find(Boolean)?.current ?? '').trim())
     };
 }
 
@@ -172,6 +174,7 @@ function openLevelUpModal(doc) {
     const state = {
         step: 0,
         newExp: '',
+        multiDomain: '',
         picks: {},
         traits: [],
         exps: [],
@@ -390,6 +393,9 @@ function openLevelUpModal(doc) {
                     <div class="dh-cw-subhead">Multiclasse</div>
                     <div class="dh-cw-note">Escolha uma classe adicional: crie a carta com as habilidades da nova classe. Um dos domínios dela passa a ser seu.</div>
                     <div class="dh-cw-slots">${cardSlot('cla', 0, 'Classe')}</div>
+                    <div class="dh-cw-subhead">Novo domínio</div>
+                    <div class="dh-cw-note">Escolha um dos domínios da nova classe. Ele fica gravado como o terceiro domínio da ficha (<strong>Dominio3</strong>).</div>
+                    <input type="text" class="dh-modal-input" data-k="multiDomain" value="${escapeHtml(state.multiDomain)}" placeholder="Ex.: Lâmina">
                 </div>`);
         }
         return parts.join('');
@@ -425,6 +431,11 @@ function openLevelUpModal(doc) {
             for (let i = 1; i < domSlots(); i++) if (!state.cards.dom[i]) return 'Escolha a carta de domínio extra (botão + Dom).';
             if (pickCount('sub') && !state.cards.sub[0]) return 'Crie a carta da subclasse aprimorada (botão + Sub).';
             if (pickCount('multi') && !state.cards.cla[0]) return 'Crie a carta da nova classe (botão + Cla).';
+            if (pickCount('multi')) {
+                const newDomain = state.multiDomain.replace(/\s+/g, ' ').trim();
+                if (!newDomain) return 'Escreva o domínio novo da multiclasse.';
+                if (sheet.domains.slice(0, 2).some(d => d.toLowerCase() === newDomain.toLowerCase())) return `O personagem já tem o domínio ${newDomain}.`;
+            }
         }
         return '';
     };
@@ -482,6 +493,7 @@ function openLevelUpModal(doc) {
                 traits: [...state.traits],
                 exps: [...state.exps],
                 newExp: cleanPdfMacroKey(state.newExp),
+                multiDomain: pickCount('multi') ? state.multiDomain.replace(/\s+/g, ' ').trim() : '',
                 cards: {
                     dom: state.cards.dom.slice(0, domSlots()),
                     sub: pickCount('sub') ? state.cards.sub.slice(0, 1) : [],
@@ -499,7 +511,10 @@ function openLevelUpModal(doc) {
 
     // --- Eventos ---
     overlay.addEventListener('input', (e) => {
-        if (busy || e.target.getAttribute('data-k') !== 'newExp') return;
+        if (busy) return;
+        const key = e.target.getAttribute('data-k');
+        if (key === 'multiDomain') { state.multiDomain = e.target.value; return; }
+        if (key !== 'newExp') return;
         state.newExp = e.target.value;
         // A experiência nova também pode ganhar o +1 do Pega 2
         if (!state.newExp.trim()) state.exps = state.exps.filter(id => id !== '__new__');
@@ -627,6 +642,11 @@ async function applyLevelUpToRoll20(doc, data, onProgress) {
     }
     if (pick('stress') && sheet.stressMax !== null) setAttr(['fadiga'], null, sheet.stressMax + pick('stress'));
     if (pick('evasion') && sheet.evasion !== null) setAttr(['evasão', 'evasao'], sheet.evasion + pick('evasion'));
+
+    // Domínio da multiclasse: vai para o Dominio3
+    if (data.multiDomain && !setAttr(getDomainAttributeNames(3), data.multiDomain)) {
+        missingAttributes.push({ name: 'Dominio3', current: data.multiDomain, max: null });
+    }
 
     await delay(150);
 

@@ -246,7 +246,6 @@ function getCardImageFieldHTML(url = '') {
         <div class="dh-modal-field">
             <label>Link da imagem ou GIF (opcional):</label>
             <input type="url" class="dh-modal-input dh-card-image-input" value="${escapeHtml(url)}" placeholder="https://media.giphy.com/.../giphy.gif">
-            <div class="dh-settings-hint">Vai no fim da descrição como [x](link): o chat do Roll20 mostra a imagem ao usar a carta, e a ficha mostra no card.</div>
             <div class="dh-card-image-preview">${url ? `<img src="${escapeHtml(url)}" alt="">` : ''}</div>
         </div>
     `;
@@ -289,7 +288,6 @@ function getCounterEditorHTML(counters = []) {
     return `
         <div class="dh-modal-field">
             <label>Contadores:</label>
-            <div class="dh-settings-hint">Fichas, usos ou cargas da carta, com − e + no card. O valor atual fica salvo na própria macro.</div>
             <div class="dh-counter-edit-list">${counters.map(getCounterEditorRowHTML).join('')}</div>
             <button type="button" class="dh-add-effect-btn dh-add-counter-btn">+ Adicionar Contador</button>
         </div>
@@ -1166,16 +1164,11 @@ function buildDomainMacro(currentMacro, newName, newNivel, newCusto, newDesc, co
 
 // Monta a macro da arma com os valores do modal, mantendo o resto da macro atual
 function buildWeaponMacro(currentMacro, rawName, newTrait, newDamage, newDesc, newRange = '', newName = '') {
-    let updatedMacro = currentMacro;
-
-    // 1. Atualiza Atributo: #Atributo-Nome
-    if (newTrait) {
-        if (/#Atributo-[^\s{]+/i.test(updatedMacro)) {
-            updatedMacro = updatedMacro.replace(/#Atributo-[^\s{]+/i, `#Atributo-${newTrait}`);
-        } else {
-            updatedMacro = `#Atributo-${newTrait} ` + updatedMacro.trim();
-        }
-    }
+    // A rolagem do atributo fica no começo e é refeita no fim; daqui em diante só o cartão da arma é editado
+    // (uma macro antiga com #Atributo-Nome sai já no formato novo)
+    const traitRoll = splitTraitRollMacro(currentMacro);
+    const trait = newTrait || traitRoll.trait;
+    let updatedMacro = traitRoll.body;
 
     // Nome: {{name=...}}, que é o título da rolagem no chat e do card
     const fallbackTitle = rawName.startsWith('wea_') ? rawName.substring(4).trim() : rawName;
@@ -1223,8 +1216,8 @@ function buildWeaponMacro(currentMacro, rawName, newTrait, newDamage, newDesc, n
 
     // Se o macro estava vazio ou sem template
     if (!updatedMacro.includes('&{template:default}')) {
-        updatedMacro = `#Atributo-${newTrait} &{template:default} {{name=${weaponName}\n}} ${newRange ? `${rangeField} ` : ''}{{dano=${newDamage}\n}} {{desc=${newDesc}\n}}`;
+        updatedMacro = `&{template:default} {{name=${weaponName}\n}} ${newRange ? `${rangeField} ` : ''}{{dano=${newDamage}\n}} {{desc=${newDesc}\n}}`;
     }
 
-    return updatedMacro;
+    return joinTraitRollMacro(trait, updatedMacro);
 }

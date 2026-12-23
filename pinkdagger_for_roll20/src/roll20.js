@@ -11,7 +11,29 @@ function updateOriginalInput(originalInput, newValue) {
     originalInput.blur();
 }
 
+// Macros antigas chamavam a macro do jogo (#Atributo-Nome), que só existe em mesas preparadas para isso.
+// Antes de rolar, a macro é convertida para a rolagem própria da ficha. Devolve true se mudou algo.
+function upgradeLegacyTraitRollInAbility(abil) {
+    const textarea = abil?.querySelector('textarea, input[name*="action"]');
+    if (!textarea) return false;
+    const upgraded = upgradeLegacyTraitRollMacro(textarea.value || '');
+    if (upgraded === textarea.value) return false;
+    updateOriginalInput(textarea, upgraded);
+    abil.querySelector('.saveabil')?.click();
+    return true;
+}
+
 function triggerRollForAbilityName(doc, targetName) {
+    const target = findAbilityElementByName(doc, targetName);
+    if (target && upgradeLegacyTraitRollInAbility(target)) {
+        // O Roll20 precisa de um instante para gravar a macro nova antes do clique de rolar
+        setTimeout(() => rollAbilityByName(doc, targetName), 250);
+        return;
+    }
+    rollAbilityByName(doc, targetName);
+}
+
+function rollAbilityByName(doc, targetName) {
     const abilityElements = doc.querySelectorAll('.attributesabilities .abilities .abil');
     let targetFound = false;
     const normalizedTarget = targetName.trim().toLowerCase();
@@ -73,7 +95,7 @@ function createAttributeMacroInRoll20(doc, attrName, callback) {
                 }
 
                 if (macroTextarea) {
-                    macroTextarea.value = `#Atributo-${attrName}`;
+                    macroTextarea.value = buildTraitRollMacro(attrName);
                     macroTextarea.dispatchEvent(new Event('input', { bubbles: true }));
                     macroTextarea.dispatchEvent(new Event('change', { bubbles: true }));
                     macroTextarea.dispatchEvent(new Event('blur', { bubbles: true }));
@@ -296,7 +318,7 @@ function addNewAttributeToRoll20(doc, attrName, promptMessage, defaultVal = "0",
                 }
             }
 
-            // Se for um Atributo Principal, adiciona o macro correspondente (#Atributo-Nome)
+            // Se for um Atributo Principal, adiciona a macro de rolagem dele
             if (isPrincipalTrait) {
                 createAttributeMacroInRoll20(doc, resolvedAttrName, () => {
                     if (pinkDaggerNav) pinkDaggerNav.click();
@@ -437,24 +459,80 @@ function getDomainAttributeNames(slot) {
     return ['dominio', 'domínio'].flatMap(base => ['', ' ', '_', '-'].map(sep => `${base}${sep}${slot}`));
 }
 
-// Lê "Arcano & Meia-Noite" (ou separado por vírgula, barra ou " e ") e devolve os dois nomes
-function parseDomainNames(text) {
-    const parts = String(text ?? '').split(/\s*(?:&|,|\/|\s+e\s+)\s*/i).map(part => part.trim()).filter(Boolean);
-    return [parts[0] || '', parts[1] || ''];
-}
+const DOMAIN_MULTI_PLACEHOLDER = { on: 'Ex.: Lâmina', off: 'Marque Multiclasse para liberar' };
 
-// Caixa para escrever os dois domínios (usada nas visualizações Clássica, Simplificada e Oficial)
+// Menu para escrever os domínios (usado nas visualizações Clássica, Simplificada e Oficial).
+// O terceiro (Dominio3) é o da multiclasse e só fica liberado com a caixa Multiclasse marcada.
 function promptCharacterDomains(doc, domains) {
-    const current = domains.map(d => d.val).filter(Boolean).join(' & ');
-    const answer = prompt('Domínios do personagem, separados por & (ex.: Arcano & Meia-Noite):', current);
-    if (answer === null) return;
-    const names = parseDomainNames(answer);
-    if (names[0] === (domains[0]?.val || '') && names[1] === (domains[1]?.val || '')) return;
-    saveCharacterDomainsToRoll20(doc, names);
+    doc.getElementById('dh-domains-modal')?.remove();
+    const current = [0, 1, 2].map(i => domains[i]?.val || '');
+    const hasMulti = !!current[2];
+
+    const overlay = doc.createElement('div');
+    overlay.id = 'dh-domains-modal';
+    overlay.className = 'dh-modal-overlay';
+    overlay.innerHTML = `
+        <div class="dh-modal-box dh-domains-box">
+            <h3 class="dh-modal-title">Domínios</h3>
+            <div class="dh-modal-field">
+                <label for="dh-domain-1">Domínio 1:</label>
+                <input type="text" class="dh-modal-input" id="dh-domain-1" value="${escapeHtml(current[0])}" placeholder="Ex.: Arcano">
+            </div>
+            <div class="dh-modal-field">
+                <label for="dh-domain-2">Domínio 2:</label>
+                <input type="text" class="dh-modal-input" id="dh-domain-2" value="${escapeHtml(current[1])}" placeholder="Ex.: Meia-Noite">
+            </div>
+            <label class="dh-domains-multi">
+                <input type="checkbox" id="dh-domain-multi"${hasMulti ? ' checked' : ''}>
+                <span>Multiclasse</span>
+            </label>
+            <div class="dh-modal-field">
+                <label for="dh-domain-3">Domínio da multiclasse:</label>
+                <input type="text" class="dh-modal-input" id="dh-domain-3" value="${escapeHtml(current[2])}" placeholder="${hasMulti ? DOMAIN_MULTI_PLACEHOLDER.on : DOMAIN_MULTI_PLACEHOLDER.off}"${hasMulti ? '' : ' disabled'}>
+            </div>
+            <div class="dh-modal-actions">
+                <button type="button" class="dh-modal-btn dh-modal-btn-cancel" data-act="cancel">Cancelar</button>
+                <button type="button" class="dh-modal-btn dh-modal-btn-save" data-act="save">Salvar</button>
+            </div>
+        </div>
+    `;
+    doc.body.appendChild(overlay);
+
+    const inputs = [1, 2, 3].map(i => overlay.querySelector(`#dh-domain-${i}`));
+    const multiBox = overlay.querySelector('#dh-domain-multi');
+    const close = () => overlay.remove();
+
+    multiBox.addEventListener('change', () => {
+        inputs[2].disabled = !multiBox.checked;
+        inputs[2].placeholder = multiBox.checked ? DOMAIN_MULTI_PLACEHOLDER.on : DOMAIN_MULTI_PLACEHOLDER.off;
+        if (multiBox.checked) inputs[2].focus();
+    });
+
+    const save = () => {
+        const names = inputs.map(input => input.value.replace(/\s+/g, ' ').trim());
+        if (!multiBox.checked) names[2] = '';
+        const filled = names.filter(Boolean).map(n => n.toLowerCase());
+        if (new Set(filled).size !== filled.length) {
+            alert('O mesmo domínio foi escrito duas vezes.');
+            return;
+        }
+        close();
+        if (names.every((name, i) => name === current[i])) return;
+        saveCharacterDomainsToRoll20(doc, names);
+    };
+
+    overlay.querySelector('[data-act="cancel"]').addEventListener('click', close);
+    overlay.querySelector('[data-act="save"]').addEventListener('click', save);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') save();
+        else if (e.key === 'Escape') close();
+    });
+    inputs[0].focus();
 }
 
-// Grava os domínios do personagem nos atributos Dominio1 e Dominio2, criando os que faltam.
-// names: [domínio 1, domínio 2]; texto vazio deixa o atributo vazio.
+// Grava os domínios do personagem nos atributos Dominio1, Dominio2 e Dominio3 (multiclasse), criando os que faltam.
+// names: [domínio 1, domínio 2, domínio 3]; texto vazio deixa o atributo vazio.
 async function saveCharacterDomainsToRoll20(doc, names) {
     const navTabs = doc.querySelector('.nav.nav-tabs');
     const attrTabNav = navTabs?.querySelector('a[data-tab="attributesabilities"]');

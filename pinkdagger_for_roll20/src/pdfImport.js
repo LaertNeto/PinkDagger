@@ -218,10 +218,10 @@ function buildCharacterFromPdfFields(values) {
         const feature = cleanPdfMacroText(filled(`${slot}_weapon_feature`));
         macros.push({
             name: `wea_${name}`,
-            action: `#Atributo-${trait} &{template:default} {{name=${name}\n}}`
+            action: joinTraitRollMacro(trait, `&{template:default} {{name=${name}\n}}`
                 + (range ? ` {{alcance=${range}\n}}` : '')
                 + ` {{dano=${parsePdfWeaponDamage(filled(`${slot}_weapon_damage`))}\n}}`
-                + (feature ? ` {{desc=${feature}\n}}` : '')
+                + (feature ? ` {{desc=${feature}\n}}` : ''))
         });
     });
 
@@ -261,7 +261,7 @@ function buildCharacterFromPdfFields(values) {
     if (filled('notes')) macros.push({ name: 'txt_Notas', action: cleanPdfMacroText(filled('notes')) });
 
     // Macros de rolagem dos atributos (as mesmas que a ficha cria no primeiro clique)
-    Object.values(PDF_TRAITS).forEach(name => macros.push({ name: name.toLowerCase(), action: `#Atributo-${name}` }));
+    Object.values(PDF_TRAITS).forEach(name => macros.push({ name: name.toLowerCase(), action: buildTraitRollMacro(name) }));
 
     // Nomes repetidos (ex.: a mesma carta duas vezes) gravariam sempre na primeira macro
     const seen = new Set();

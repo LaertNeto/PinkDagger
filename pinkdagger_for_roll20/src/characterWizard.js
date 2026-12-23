@@ -247,7 +247,7 @@ function buildCharacterFromWizard(state) {
     WIZARD_LEVEL_TIERS.forEach(tier => macros.push({ name: `lvl_${tier.name}`, action: buildLevelTierMacro(tier) }));
 
     // Macros de rolagem dos atributos (as mesmas que a ficha cria no primeiro clique)
-    WIZARD_TRAITS.forEach(name => macros.push({ name: name.toLowerCase(), action: `#Atributo-${name}` }));
+    WIZARD_TRAITS.forEach(name => macros.push({ name: name.toLowerCase(), action: buildTraitRollMacro(name) }));
 
     // Nomes repetidos gravariam sempre na primeira macro
     const seen = new Set();
@@ -387,11 +387,10 @@ const renderWizardGeneralCard = (slotKey, macro, idx) => {
 // Os dados da arma lidos da macro, do mesmo jeito que o ✏️ da ficha lê
 const readWizardWeapon = (macro) => {
     const fields = extractMacroFields(macro);
-    const traitMatch = macro.match(/#Atributo-([^\s{]+)/i);
     return {
         macro,
         title: getWizardCardName(macro),
-        trait: traitMatch ? traitMatch[1].trim() : 'Agilidade',
+        trait: splitTraitRollMacro(macro).trait || 'Agilidade',
         range: getWeaponRange(fields),
         damageRaw: fields['dano'] || fields['damage'] || '',
         desc: fields['desc'] || fields['descrição'] || fields['descricao'] || ''

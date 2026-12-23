@@ -69,29 +69,60 @@ async function callHelper(action) {
     }
 }
 
+const IS_FIREFOX = navigator.userAgent.includes('Firefox');
+
 const INSTALL_STEPS = [
     ['Para atualizar com um clique, instale o auxiliar uma vez:'],
     ['1. Abra a pasta da extensão, entre em ', { code: 'updater' }, ' e dê dois cliques em ', { code: 'instalar.bat' }, '.'],
     ['2. Recarregue a extensão em ', { code: 'chrome://extensions' }, ' (ou ', { code: 'edge://extensions' }, ') e abra esta janela de novo.']
 ];
 
-// Traduz a resposta do auxiliar em uma mensagem; devolve true se ele pode atualizar
+// O navegador não deixa a extensão abrir uma pasta do Windows nem saber onde ela está instalada.
+// O mais perto disso é a página de detalhes da extensão: lá, o caminho em "Carregada de" é um link
+// que abre a pasta no Explorer.
+const INSTALL_STEPS_WITH_FOLDER = [
+    ['O auxiliar de atualização ainda não foi instalado. Abrimos a página da extensão numa aba nova:'],
+    ['1. Lá, clique no caminho em ', { code: 'Carregada de' }, ' para abrir a pasta da extensão no Explorer.'],
+    ['2. Entre na pasta ', { code: 'updater' }, ' e dê dois cliques em ', { code: 'instalar.bat' }, '.'],
+    ['3. Na mesma página, clique em ↻ (Recarregar) e abra esta janela de novo.']
+];
+
+function openExtensionDetailsPage() {
+    const url = `chrome://extensions/?id=${chrome.runtime.id}`;
+    chrome.tabs.create({ url }).catch(() => {
+        setStatus(els.helperStatus, 'warn', [
+            ['Não foi possível abrir a página da extensão. Abra ', { code: url }, ' na barra de endereços e siga os passos:'],
+            ...INSTALL_STEPS_WITH_FOLDER.slice(1)
+        ]);
+    });
+}
+
+// Sem o auxiliar, o botão leva até a pasta onde está o instalar.bat (o mais perto que o navegador deixa)
+function installHelperClick() {
+    setStatus(els.helperStatus, 'warn', INSTALL_STEPS_WITH_FOLDER);
+    openExtensionDetailsPage();
+}
+
+// Traduz a resposta do auxiliar em uma mensagem; devolve 'ready' se ele pode atualizar,
+// 'missing' se ainda não foi instalado e 'blocked' nos outros casos
 function showHelperStatus(result) {
     if (result.ok && result.gitRepo) {
         setStatus(els.helperStatus, 'warn', [
             ['A pasta da extensão é um repositório git, então o auxiliar não vai sobrescrevê-la.'],
             ['Atualize com ', { code: 'git pull' }, ' e recarregue a extensão.']
         ]);
-        return false;
+        return 'blocked';
     }
     if (result.ok) {
         setStatus(els.helperStatus, 'ok', [['Auxiliar de atualização instalado ✓']]);
-        return true;
+        return 'ready';
     }
 
     const detail = result.detail || '';
     if (/not found|no such native application/i.test(detail)) {
         setStatus(els.helperStatus, 'warn', INSTALL_STEPS);
+        // No Firefox a página de detalhes não mostra a pasta: ficam só as instruções
+        return IS_FIREFOX ? 'blocked' : 'missing';
     } else if (/forbidden/i.test(detail)) {
         setStatus(els.helperStatus, 'warn', [
             ['O auxiliar está instalado, mas não reconheceu esta extensão. Rode na pasta ', { code: 'updater' }, ':'],
@@ -102,7 +133,7 @@ function showHelperStatus(result) {
     } else {
         setStatus(els.helperStatus, 'error', [['Erro ao falar com o auxiliar:'], [{ code: detail || result.error }]]);
     }
-    return false;
+    return 'blocked';
 }
 
 function showUpdateError(result) {
@@ -175,9 +206,16 @@ async function init() {
         els.notesSection.hidden = false;
     }
 
-    const helperReady = showHelperStatus(helperResult.value);
+    const helperState = showHelperStatus(helperResult.value);
     els.updateBtn.hidden = false;
-    els.updateBtn.disabled = !helperReady;
+    if (helperState === 'missing') {
+        // Sem o auxiliar, o botão continua clicável e leva até a pasta do instalar.bat
+        els.updateBtn.disabled = false;
+        els.updateBtn.textContent = 'Instalar auxiliar de atualização';
+        els.updateBtn.addEventListener('click', installHelperClick);
+        return;
+    }
+    els.updateBtn.disabled = helperState !== 'ready';
     els.updateBtn.addEventListener('click', runUpdate);
 }
 

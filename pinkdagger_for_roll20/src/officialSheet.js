@@ -241,15 +241,13 @@ function getOfficialDomainCardHTML(card) {
     `;
 }
 
-// Domínios do personagem (atributos Dominio1 e Dominio2), com o estandarte ao lado do Nível.
-// Clicar nos nomes (ou no botão, quando falta algum) abre um prompt para escrever os dois.
+// Domínios do personagem (atributos Dominio1, Dominio2 e Dominio3, o da multiclasse), com o estandarte ao lado do Nível.
+// Clicar nos nomes (ou no botão, quando falta algum) abre o menu para escrever os domínios.
 function getOfficialDomainsHTML(domains = []) {
     const names = domains.map(d => (d && d.val) || '').filter(Boolean);
-    // Cada nome fica inteiro na linha (ex.: "Meia-Noite"); a quebra só acontece entre os dois
+    // Cada nome fica inteiro na linha (ex.: "Meia-Noite"); a quebra só acontece entre eles
     const nameHTML = (name) => `<span class="dh-of-domain-name">${escapeHtml(name)}</span>`;
-    const namesHTML = names.length === 2
-        ? `${nameHTML(names[0])} <span class="dh-of-domains-amp">&amp;</span> ${nameHTML(names[1])}`
-        : names.map(nameHTML).join('');
+    const namesHTML = names.map(nameHTML).join(' <span class="dh-of-domains-amp">&amp;</span> ');
     const missingHTML = names.length < 2
         ? `<span class="dh-add-missing-btn dh-of-domains-add">+ ${names.length === 0 ? 'Domínios' : 'Domínio'}</span>`
         : '';

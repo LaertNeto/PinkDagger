@@ -693,6 +693,31 @@ body.dh-docked .dh-container {
     border-color: #E85D9E;
 }
 
+.dh-domains-box {
+    max-width: 320px;
+}
+
+.dh-modal-box label.dh-domains-multi {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 0.85em;
+    color: #e2e8f0;
+    cursor: pointer;
+    user-select: none;
+}
+
+.dh-domains-multi input {
+    margin: 0;
+    accent-color: #E85D9E;
+}
+
+.dh-modal-input:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .dh-modal-row {
     display: flex;
     gap: 10px;

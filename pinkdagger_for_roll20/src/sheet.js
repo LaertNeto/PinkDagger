@@ -417,8 +417,8 @@ function populateDaggerheartData(doc) {
         bau: { val: 0, input: null, exists: false } 
     };
     let nivelVal = null;
-    // Domínios do personagem (atributos Dominio1 e Dominio2)
-    const domainSlots = [{ val: '', exists: false }, { val: '', exists: false }];
+    // Domínios do personagem (atributos Dominio1, Dominio2 e Dominio3, o da multiclasse)
+    const domainSlots = [1, 2, 3].map(() => ({ val: '', exists: false }));
     let profVal = null;
     let isNpc = false;
     let isPc = false;
@@ -466,7 +466,7 @@ function populateDaggerheartData(doc) {
             defenses.menor = { val: currentVal, input: currentInput, exists: true };
         } else if (lowerName === 'limiar-maior' || lowerName === 'limiar maior') {
             defenses.maior = { val: currentVal, input: currentInput, exists: true };
-        } else if (/^dom[ií]nio[\s_-]?[12]$/.test(lowerName)) {
+        } else if (/^dom[ií]nio[\s_-]?[123]$/.test(lowerName)) {
             domainSlots[parseInt(lowerName.slice(-1), 10) - 1] = { val: String(currentVal ?? '').trim(), exists: true };
         } else if (lowerName === 'nivel' || lowerName === 'nível') {
             nivelVal = currentVal;
@@ -1381,8 +1381,7 @@ function populateDaggerheartData(doc) {
                 const macroTextarea = abil.querySelector('textarea, input[name*="action"]');
                 const macroContent = macroTextarea ? macroTextarea.value : '';
 
-                const traitMatch = macroContent.match(/#Atributo-([^\s{]+)/i);
-                const weaponTrait = traitMatch ? traitMatch[1].trim() : 'ATAQUE';
+                const weaponTrait = splitTraitRollMacro(macroContent).trait || 'ATAQUE';
 
                 const fields = extractMacroFields(macroContent);
                 const weaponTitle = fields['name'] ? formatTextWithNewlines(fields['name']) : fallbackName;
@@ -1843,8 +1842,7 @@ function populateDaggerheartData(doc) {
                 const macroTextarea = targetAbil?.querySelector('textarea, input[name*="action"]');
                 const macroContent = macroTextarea ? macroTextarea.value : '';
 
-                const traitMatch = macroContent.match(/#Atributo-([^\s{]+)/i);
-                const weaponTrait = traitMatch ? traitMatch[1].trim() : 'Agilidade';
+                const weaponTrait = splitTraitRollMacro(macroContent).trait || 'Agilidade';
 
                 const fields = extractMacroFields(macroContent);
                 const weaponTitle = fields['name'] ? formatTextWithNewlines(fields['name']) : (rawName.startsWith('wea_') ? rawName.substring(4).trim() : rawName);
