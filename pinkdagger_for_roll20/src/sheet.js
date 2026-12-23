@@ -388,6 +388,10 @@ function populateDaggerheartData(doc) {
     // O re-render recria as caixas de texto: o que ainda não foi salvo vai para o Roll20 antes
     flushPendingMacroTextSaves(doc);
 
+    // O Repouso só aparece na ficha de personagem (ligado mais abaixo)
+    const restElem = doc.getElementById('dh-rest');
+    if (restElem) restElem.style.display = 'none';
+
     // O re-render remove os cards; o tooltip e o modo simplificado são reaplicados abaixo
     hideCardTooltip(doc);
     root.classList.remove('dh-cards-simple');
@@ -1021,6 +1025,7 @@ function populateDaggerheartData(doc) {
     if (headerMeta) {
         headerMeta.style.display = 'flex';
     }
+    if (restElem) restElem.style.display = '';
 
     const nivelElem = doc.getElementById('dh-char-nivel');
     const profElem = doc.getElementById('dh-char-prof');

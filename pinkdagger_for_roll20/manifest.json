@@ -55,6 +55,7 @@
         "src/pdfImport.js",
         "src/characterWizard.js",
         "src/levelUp.js",
+        "src/rest.js",
         "src/sheet.js",
         "src/officialSheet.js",
         "src/companion.js",

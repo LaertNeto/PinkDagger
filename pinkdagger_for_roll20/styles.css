@@ -4828,3 +4828,151 @@ body.dh-docked .dh-container {
 .dh-lu-exps .dh-cw-choice-option strong {
     color: #f1c40f;
 }
+
+/* Repouso (rest.js): botão no topo e menu que aparece ao passar o mouse */
+.dh-rest {
+    position: relative;
+}
+
+.dh-rest-btn {
+    color: #c9cdd8;
+    font-weight: bold;
+    font-size: 0.75em;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+.dh-rest:hover .dh-rest-btn,
+.dh-rest:focus-within .dh-rest-btn {
+    filter: none;
+    opacity: 1;
+    border-color: #E85D9E;
+}
+
+.dh-rest-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10000;
+    padding-top: 4px;
+    min-width: 140px;
+    flex-direction: column;
+}
+
+.dh-rest:hover .dh-rest-menu,
+.dh-rest:focus-within .dh-rest-menu {
+    display: flex;
+}
+
+.dh-rest-menu-item {
+    padding: 7px 12px;
+    background: #1b1f2b;
+    border: 1px solid #3c4252;
+    color: #e2e8f0;
+    font-family: inherit;
+    font-size: 0.8em;
+    font-weight: bold;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.dh-rest-menu-item:first-child {
+    border-radius: 4px 4px 0 0;
+}
+
+.dh-rest-menu-item:last-child {
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+}
+
+.dh-rest-menu-item:hover,
+.dh-rest-menu-item:focus {
+    background: #E85D9E;
+    border-color: #E85D9E;
+    color: #12141c;
+    outline: none;
+}
+
+/* Janela do repouso */
+.dh-rest-box {
+    max-width: 460px;
+}
+
+.dh-rest-hint {
+    color: #cbd5e0;
+    font-size: 0.82em;
+    line-height: 1.45;
+}
+
+.dh-rest-hint strong {
+    color: #f1c40f;
+}
+
+.dh-rest-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dh-rest-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 8px 10px;
+    background: #12141c;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+    color: #e2e8f0;
+    cursor: pointer;
+}
+
+.dh-rest-option--on {
+    border-color: #E85D9E;
+}
+
+.dh-rest-option input[type="checkbox"] {
+    accent-color: #E85D9E;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* A descrição da ação fica no tooltip (title) do nome */
+.dh-rest-name {
+    font-weight: bold;
+    font-size: 0.9em;
+    cursor: help;
+}
+
+.dh-rest-name small {
+    margin-left: 4px;
+    color: #f1c40f;
+    font-size: 0.85em;
+}
+
+.dh-rest-project {
+    flex-basis: 100%;
+}
+
+.dh-rest-project:disabled {
+    opacity: 0.4;
+}
+
+.dh-rest-vault-btn {
+    align-self: flex-start;
+    padding: 6px 10px;
+    background: none;
+    border: 1px dashed #E85D9E;
+    border-radius: 4px;
+    color: #E85D9E;
+    font-family: inherit;
+    font-size: 0.82em;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.dh-rest-vault-btn:hover {
+    background: rgba(232, 93, 158, 0.15);
+}

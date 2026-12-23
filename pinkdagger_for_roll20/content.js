@@ -53,6 +53,13 @@
                 <div class="dh-title-bar">
                     <h2 id="dh-char-name">PinkDagger</h2>
                     <div class="dh-title-actions">
+                        <div class="dh-rest" id="dh-rest" style="display: none;">
+                            <button type="button" class="dh-title-btn dh-rest-btn" aria-haspopup="true">🛏️ Repouso</button>
+                            <div class="dh-rest-menu" role="menu">
+                                <button type="button" class="dh-rest-menu-item" data-rest="short" role="menuitem">Repouso Curto</button>
+                                <button type="button" class="dh-rest-menu-item" data-rest="long" role="menuitem">Repouso Longo</button>
+                            </div>
+                        </div>
                         <div class="dh-header-meta">
                             <span class="dh-header-domains" title="Clique para escrever os domínios">Domínios: <strong id="dh-char-domains">-</strong></span>
                             <span>Nível: <strong id="dh-char-nivel">-</strong></span>
@@ -75,6 +82,7 @@
         });
 
         setupGmRollButton(doc, daggerheartPane.querySelector('#dh-gmroll-btn'));
+        setupRestButton(doc, daggerheartPane.querySelector('#dh-rest'));
 
         // O dock só funciona para fichas abertas em janela dentro do Roll20 (não em pop-out)
         const dockBtn = daggerheartPane.querySelector('#dh-dock-btn');
