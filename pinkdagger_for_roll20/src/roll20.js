@@ -651,7 +651,8 @@ async function syncCardMacroName(doc, rawName, newCardName, itemLabel = 'A carta
 const UNIQUE_NAME_PREFIXES = {
     dom: 'a carta de domínio', vau: 'a carta de domínio (na Reserva)', cla: 'a classe', sub: 'a subclasse',
     esp: 'a habilidade de esperança', anc: 'a ancestralidade', com: 'a comunidade', wea: 'a arma',
-    exp: 'a experiência', item: 'o item', hab: 'a habilidade', lvl: 'o patamar', txt: 'o texto', ataque: 'o ataque'
+    exp: 'a experiência', item: 'o item', hab: 'a habilidade', lvl: 'o patamar', txt: 'o texto', ataque: 'o ataque',
+    armor: 'a armadura'
 };
 const UNIQUE_NAME_PREFIX_REGEX = new RegExp(`^(${Object.keys(UNIQUE_NAME_PREFIXES).join('|')})_`, 'i');
 

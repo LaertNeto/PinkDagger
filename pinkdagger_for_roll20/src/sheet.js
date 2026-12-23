@@ -1134,11 +1134,16 @@ function populateDaggerheartData(doc) {
         const item = trackersMap[trackerKey];
         const displayName = trackerKey.charAt(0).toUpperCase() + trackerKey.slice(1);
         
+        // Armadura: o tooltip mostra a armadura (armor_) e o 🛡️ abre o editor dela
+        const isArmor = trackerKey === 'armadura';
+        const armorAttrs = isArmor ? ' data-armor-tooltip' : '';
+        const armorBtn = isArmor ? getArmorEditButtonHTML() : '';
+
         if (item && item.exists) {
             statsHTML += `
-                <div class="dh-stat-box">
+                <div class="dh-stat-box"${armorAttrs}>
                     <div class="dh-stat-header">
-                        <span class="dh-stat-label">${displayName}</span>
+                        <span class="dh-stat-label">${displayName}${armorBtn}</span>
                         <span class="dh-stat-value">${item.current} / ${item.max}</span>
                     </div>
                     ${getTrackerBarHTML(trackerKey, item)}
@@ -1146,9 +1151,9 @@ function populateDaggerheartData(doc) {
             `;
         } else {
             statsHTML += `
-                <div class="dh-stat-box">
+                <div class="dh-stat-box"${armorAttrs}>
                     <div class="dh-stat-header">
-                        <span class="dh-stat-label">${displayName}</span>
+                        <span class="dh-stat-label">${displayName}${armorBtn}</span>
                         <button class="dh-add-missing-btn" data-missing-tracker="${trackerKey}">+ Adicionar</button>
                     </div>
                     <div style="font-size: 0.75em; color: #718096; margin-top: 4px;">Não cadastrado</div>
@@ -1329,6 +1334,8 @@ function populateDaggerheartData(doc) {
                         ${getCardCountersHTML(rawName, counters)}
                     </div>
                 `;
+            } else if (isArmorMacroName(lowerName)) {
+                // A armadura (armor_) aparece no recurso Armadura (tooltip e 🛡️), não em Outros Macros
             } else if (lowerName.startsWith('lvl_')) {
                 levelCount++;
                 levelMacroNames.add(lowerName);
@@ -1889,6 +1896,7 @@ function populateDaggerheartData(doc) {
     }
 
     setupItemCards(doc, root, itemItems);
+    setupArmorResource(doc, root);
     root.querySelector('#dh-add-item')?.addEventListener('click', () => addNewMacroToRoll20(doc, 'item', 'Nome do novo Item:'));
     root.querySelector('#dh-add-level-tiers')?.addEventListener('click', (e) => {
         e.currentTarget.disabled = true;

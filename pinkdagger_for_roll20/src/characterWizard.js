@@ -224,19 +224,24 @@ function buildCharacterFromWizard(state) {
     const classItem = cleanPdfMacroText(state.classItem);
     if (classItem) inventoryLines.push(classItem);
     inventoryLines.push(WIZARD_POTIONS[state.potion] || WIZARD_POTIONS.vida);
-    const armorName = cleanPdfMacroText(state.armor.name);
-    if (armorName) {
-        const info = [
-            state.armor.score !== '' && `armadura base ${wizardInt(state.armor.score)}`,
-            (state.armor.minor !== '' || state.armor.major !== '') && `limiares base ${state.armor.minor || '-'}/${state.armor.major || '-'}`,
-            final.evasionMod && `${formatWizardModifier(final.evasionMod)} Evasão`,
-            final.agilityMod && `${formatWizardModifier(final.agilityMod)} Agilidade`
-        ].filter(Boolean).join(', ');
-        inventoryLines.push('', `Armadura: ${armorName}${info ? ` (${info})` : ''}`);
-        const feature = cleanPdfMacroText(state.armor.feature);
-        if (feature) inventoryLines.push(feature);
-    }
     macros.push({ name: 'inventario', action: inventoryLines.join('\n') });
+
+    // --- Armadura: macro própria (armor_), mostrada no recurso Armadura da ficha ---
+    const armorName = cleanArmorText(cleanPdfMacroText(state.armor.name));
+    if (armorName) {
+        macros.push({
+            name: `${ARMOR_PREFIX}${armorName}`,
+            action: buildArmorMacro({
+                name: armorName,
+                score: state.armor.score,
+                minor: state.armor.minor,
+                major: state.armor.major,
+                evasionMod: final.evasionMod,
+                agilityMod: final.agilityMod,
+                feature: cleanPdfMacroText(state.armor.feature)
+            })
+        });
+    }
 
     // Cartões de Passando de Nível (lvl_), um por patamar, todos desmarcados
     WIZARD_LEVEL_TIERS.forEach(tier => macros.push({ name: `lvl_${tier.name}`, action: buildLevelTierMacro(tier) }));
@@ -496,9 +501,11 @@ function getWizardFixedNameEntries() {
 function getWizardStateNameEntries(state, skip = '') {
     const cards = { ...state.cards };
     if (state.primaryHands === 'two') cards.secondary = [];
+    const armorName = cleanPdfMacroKey(state.armor.name || '');
     return [
         ...getPendingCardNameEntries(cards, 'wizard', skip),
-        ...state.experiences.flatMap((name, i) => (skip === `exp:${i}` ? [] : getPendingExperienceNameEntry(name, `wizard:exp:${i}`)))
+        ...state.experiences.flatMap((name, i) => (skip === `exp:${i}` ? [] : getPendingExperienceNameEntry(name, `wizard:exp:${i}`))),
+        ...(armorName ? [{ type: 'macro', base: normalizeUniqueName(armorName), label: `a armadura "${armorName}"`, owner: 'wizard:armor' }] : [])
     ];
 }
 

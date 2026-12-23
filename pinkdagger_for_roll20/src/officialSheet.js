@@ -61,9 +61,9 @@ function getOfficialSpinHTML(key, label) {
 }
 
 // Escudo com valor (Evasão, Armadura e Nível). defKey liga os botões −/+ ao atributo.
-function getOfficialShieldHTML(label, valueHTML, defKey = null) {
+function getOfficialShieldHTML(label, valueHTML, defKey = null, extraAttrs = '') {
     return `
-        <div class="dh-of-shield-wrap">
+        <div class="dh-of-shield-wrap"${extraAttrs}>
             <div class="dh-of-shield-outline"><div class="dh-of-shield">${valueHTML}</div></div>
             <span class="dh-of-pill">${label}</span>
             ${defKey ? getOfficialSpinHTML(defKey, label) : ''}
@@ -82,20 +82,23 @@ function getOfficialDefenseValueHTML(defenses, key) {
 // Recurso com marcadores (PV, Fadiga, Esperança, Espaços de Armadura); variant muda o desenho
 function getOfficialTrackerHTML(trackersMap, key, label, variant) {
     const item = trackersMap[key];
+    // Armadura: o tooltip mostra a armadura (armor_) e o 🛡️ abre o editor dela
+    const armorAttrs = key === 'armadura' ? ' data-armor-tooltip' : '';
+    const armorBtn = key === 'armadura' ? getArmorEditButtonHTML() : '';
     if (!item || !item.exists) {
         return `
-            <div class="dh-stat-box dh-of-track dh-of-track--${variant}">
+            <div class="dh-stat-box dh-of-track dh-of-track--${variant}"${armorAttrs}>
                 <div class="dh-stat-header">
-                    <span class="dh-stat-label">${label}</span>
+                    <span class="dh-stat-label">${label}${armorBtn}</span>
                     <button class="dh-add-missing-btn" data-missing-tracker="${key}">+ Adicionar</button>
                 </div>
             </div>
         `;
     }
     return `
-        <div class="dh-stat-box dh-of-track dh-of-track--${variant}">
+        <div class="dh-stat-box dh-of-track dh-of-track--${variant}"${armorAttrs}>
             <div class="dh-stat-header">
-                <span class="dh-stat-label">${label}</span>
+                <span class="dh-stat-label">${label}${armorBtn}</span>
                 <span class="dh-stat-value">${item.current} / ${item.max}</span>
             </div>
             ${getTrackerBarHTML(key, item)}
@@ -412,7 +415,7 @@ function buildOfficialSheetHTML(data) {
             <div class="dh-of-defense">
                 <div class="dh-of-shields">
                     ${getOfficialShieldHTML('Evasão', getOfficialDefenseValueHTML(defenses, 'evasao'), defenses.evasao?.exists ? 'evasao' : null)}
-                    ${getOfficialShieldHTML('Armadura', armorScoreHTML)}
+                    ${getOfficialShieldHTML('Armadura', armorScoreHTML, null, ' data-armor-tooltip')}
                 </div>
                 ${getOfficialTrackerHTML(trackersMap, 'armadura', 'Espaços de Armadura', 'slots')}
             </div>

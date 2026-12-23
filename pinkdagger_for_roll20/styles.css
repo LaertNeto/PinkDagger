@@ -5172,3 +5172,68 @@ body.dh-docked .dh-container {
 .dh-of-npc .dh-rule-highlight {
     color: var(--of-ink);
 }
+
+/* Armadura (armor.js): 🛡️ ao lado do recurso Armadura e o tooltip com a armadura */
+.dh-armor-edit-btn {
+    margin-left: 6px;
+    padding: 0 4px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    font-size: 0.95em;
+    line-height: 1.3;
+    cursor: pointer;
+    vertical-align: middle;
+    filter: grayscale(0.4);
+    opacity: 0.75;
+}
+
+.dh-armor-edit-btn:hover {
+    border-color: #E85D9E;
+    filter: none;
+    opacity: 1;
+}
+
+.dh-armor-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    background: #1b1f2b;
+    border: 1px solid #3c485e;
+    border-top: 3px solid #a0aec0;
+    border-radius: 6px;
+    color: #cbd5e0;
+    font-size: 0.82em;
+    line-height: 1.4;
+}
+
+.dh-armor-card strong {
+    color: #f1c40f;
+}
+
+.dh-armor-card small {
+    color: #718096;
+}
+
+.dh-armor-card-name {
+    margin-bottom: 2px;
+    color: #e2e8f0;
+    font-size: 1.15em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.dh-armor-card-feature {
+    margin-top: 3px;
+    padding-top: 5px;
+    border-top: 1px dashed #3c4252;
+}
+
+.dh-armor-card-hint {
+    margin-top: 4px;
+    color: #718096;
+    font-size: 0.9em;
+    font-style: italic;
+}
