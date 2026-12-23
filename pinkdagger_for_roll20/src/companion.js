@@ -122,9 +122,11 @@ function renderCompanionSheet(doc, root, stats) {
         } else if (lowerName.startsWith('hab_')) {
             const fields = extractMacroFields(macroContent);
             const cardTitle = fields['name'] ? formatTextWithNewlines(fields['name']) : rawName.substring(4).trim();
+            const counters = getCardCounters(macroContent);
             let effectsHTML = '';
             Object.keys(fields).forEach(key => {
-                if (key === 'name') return;
+                // Contadores ({{Nome=atual/máximo}}) ganham − e + embaixo, como na ficha de jogador
+                if (key === 'name' || parseCardCounter(fields[key])) return;
                 if (key === '__raw_desc__' || key === 'desc' || key === 'descrição' || key === 'descricao' || key === 'efeito') {
                     effectsHTML += `<div class="dh-heritage-effect">${formatCardText(fields[key])}</div>`;
                 } else {
@@ -139,7 +141,8 @@ function renderCompanionSheet(doc, root, stats) {
                         <button class="dh-card-edit-btn" data-abil-idx="${abilIdx}" data-card-fullname="${rawName}" data-card-type="Habilidade" title="Editar Habilidade">✏️</button>
                     </div>
                     <div class="dh-heritage-title">${cardTitle}</div>
-                    ${effectsHTML || '<div class="dh-heritage-effect">Sem descrição informada.</div>'}
+                    ${effectsHTML || (counters.length ? '' : '<div class="dh-heritage-effect">Sem descrição informada.</div>')}
+                    ${getCardCountersHTML(rawName, counters)}
                 </div>
             `;
         }
@@ -245,6 +248,9 @@ function renderCompanionSheet(doc, root, stats) {
             handleCardEditClick(doc, btn, abilityElements);
         });
     });
+
+    // − e + dos contadores das habilidades (não rolam a habilidade)
+    setupCardCounters(doc, root);
 
     root.querySelector('#dh-companion-add-exp')?.addEventListener('click', () => addNewMacroToRoll20(doc, 'exp', 'Nome da nova Experiência:'));
     root.querySelector('#dh-companion-add-hab')?.addEventListener('click', () => addNewMacroToRoll20(doc, 'hab', 'Nome da nova Habilidade:'));

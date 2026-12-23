@@ -497,9 +497,13 @@ function populateDaggerheartData(doc) {
         } else if (lowerName === 'dificuldade') {
             npcStats.dificuldade = { val: currentVal, exists: true };
         } else if (lowerName === 'limiares' || lowerName === 'limiar') {
-            npcStats.limiares = { val: currentVal, exists: true };
-            if (currentVal && currentVal.includes('/')) {
-                const parts = currentVal.split('/');
+            // Formato novo: menor no atual e maior no máximo. O antigo ("19/33" no atual) continua valendo.
+            const thresholdsVal = String(maxVal ?? '').trim() && !String(currentVal).includes('/')
+                ? `${String(currentVal).trim()}/${String(maxVal).trim()}`
+                : currentVal;
+            npcStats.limiares = { val: thresholdsVal, exists: true };
+            if (thresholdsVal && thresholdsVal.includes('/')) {
+                const parts = thresholdsVal.split('/');
                 if (!defenses.menor) defenses.menor = { val: parts[0].trim(), exists: true };
                 if (!defenses.maior) defenses.maior = { val: parts[1].trim(), exists: true };
             }
@@ -718,11 +722,13 @@ function populateDaggerheartData(doc) {
                     const fields = extractMacroFields(macroContent);
                     const cardTitle = fields['name'] ? formatTextWithNewlines(fields['name']) : rawName.replace(/^hab_/i, '').trim();
                     const image = getCardImageUrl(macroContent);
+                    const counters = getCardCounters(macroContent);
                     let effectsHTML = '';
 
                     Object.keys(fields).forEach(key => {
                         const text = stripCardImageLinks(fields[key]);
-                        if (key !== 'name' && text) {
+                        // Contadores ({{Nome=atual/máximo}}) ganham − e + embaixo, como na ficha de jogador
+                        if (key !== 'name' && text && !parseCardCounter(fields[key])) {
                             if (key === '__raw_desc__' || key === 'desc' || key === 'descrição' || key === 'descricao' || key === 'efeito') {
                                 effectsHTML += `<div class="dh-heritage-effect">${formatCardText(text)}</div>`;
                             } else {
@@ -740,7 +746,8 @@ function populateDaggerheartData(doc) {
                             </div>
                             <div class="dh-heritage-title">${cardTitle}</div>
                             ${getCardImageHTML(image)}
-                            ${effectsHTML || (image ? '' : '<div class="dh-heritage-effect">Sem descrição informada.</div>')}
+                            ${effectsHTML || (counters.length || image ? '' : '<div class="dh-heritage-effect">Sem descrição informada.</div>')}
+                            ${getCardCountersHTML(rawName, counters)}
                         </div>
                     `;
                 }
@@ -878,6 +885,9 @@ function populateDaggerheartData(doc) {
                 });
             });
         }
+
+        // − e + dos contadores das habilidades (não rolam a habilidade)
+        setupCardCounters(doc, root);
 
         // Botões de atributos ausentes do NPC
         root.querySelectorAll('[data-missing-npc-attr]').forEach(btn => {

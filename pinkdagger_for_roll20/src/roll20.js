@@ -201,6 +201,19 @@ function addNewMacroToRoll20(doc, prefix, promptMessage, customFullName = null, 
     }, 150);
 }
 
+// Limiares de monstro: "19/33" vira atual 19 e máximo 33 no atributo Limiares (o menor no atual, o maior no máximo).
+// Sem barra (ex.: "Nenhum"), fica tudo no atual.
+function splitNpcThresholds(value) {
+    const text = String(value ?? '').trim();
+    const match = text.match(/^\s*([^/]+?)\s*\/\s*([^/]+?)\s*$/);
+    return match ? { current: match[1], max: match[2] } : { current: text, max: null };
+}
+
+function isNpcThresholdsAttribute(name) {
+    const lower = String(name ?? '').trim().toLowerCase();
+    return lower === 'limiares' || lower === 'limiar';
+}
+
 function addNewAttributeToRoll20(doc, attrName, promptMessage, defaultVal = "0", hasMax = false, isPrincipalTrait = false, skipPrompt = false) {
     const navTabs = doc.querySelector('.nav.nav-tabs');
     if (!navTabs) return;
@@ -230,6 +243,14 @@ function addNewAttributeToRoll20(doc, attrName, promptMessage, defaultVal = "0",
                 return;
             }
             cleanVal = userVal.trim() || defaultVal;
+        }
+
+        let maxVal = cleanVal;
+        if (isNpcThresholdsAttribute(resolvedAttrName)) {
+            const thresholds = splitNpcThresholds(cleanVal);
+            cleanVal = thresholds.current;
+            maxVal = thresholds.max;
+            hasMax = maxVal !== null;
         }
 
         const addAttribBtn = doc.querySelector('.attributesabilities .addattrib') || doc.querySelector('.addattrib');
@@ -268,7 +289,7 @@ function addNewAttributeToRoll20(doc, attrName, promptMessage, defaultVal = "0",
                 }
 
                 if (maxInput && hasMax) {
-                    maxInput.value = cleanVal;
+                    maxInput.value = maxVal;
                     maxInput.dispatchEvent(new Event('input', { bubbles: true }));
                     maxInput.dispatchEvent(new Event('change', { bubbles: true }));
                     maxInput.dispatchEvent(new Event('blur', { bubbles: true }));
@@ -841,7 +862,11 @@ async function importNpcBatchToRoll20(doc, parsedData, onProgress) {
         { name: 'Flavor', current: parsedData.flavor || '', hasMax: false },
         { name: 'Motiv_Tatic', current: parsedData.motiv_tatic || '', hasMax: false },
         { name: 'Dificuldade', current: parsedData.dificuldade || '10', hasMax: false },
-        { name: 'Limiares', current: parsedData.limiares || 'Nenhum', hasMax: false },
+        // "19/33" fica separado: menor no atual, maior no máximo
+        (() => {
+            const thresholds = splitNpcThresholds(parsedData.limiares || 'Nenhum');
+            return { name: 'Limiares', current: thresholds.current, max: thresholds.max, hasMax: thresholds.max !== null };
+        })(),
         { name: 'Vida', current: parsedData.vida || '1', max: parsedData.vida || '1', hasMax: true },
         { name: 'Fadiga', current: parsedData.fadiga || '1', max: parsedData.fadiga || '1', hasMax: true },
         { name: 'Atq', current: parsedData.atq || '0', hasMax: false },
